@@ -1,14 +1,15 @@
 # MyPlanner (personal) — Context
 
-Last updated: 2026-12-14 · Started (personal version): 2026-12-14
+Last updated: 2026-12-14 (hosted) · Started (personal version): 2026-12-14
 Forked from the work MyPlanner (Dataiku + Azure DevOps), which still lives on at work. This folder is now the **personal** version.
 
 ## Start Here
 - **What it is:** a personal planner web app that installs on a phone like an app (a PWA). Home = greeting + to-dos + sticky-note reminders; Board = kanban with buckets you make; Calendar = month view of card due dates and reminder dates.
 - **Where the code is:** `app\` (plain HTML/CSS/JavaScript, no build step). Start with `app\README.md`.
-- **Status (2026-12-14):** first version built and tested in a browser (desktop + phone size, offline, backup/restore). Not hosted yet, so it can't be installed on a phone yet.
+- **Status (2026-12-14):** first version built and tested in a browser (desktop + phone size, offline, backup/restore).
+- **Live site (2026-12-14):** https://nosilaax.github.io/MyPlanner/ (GitHub Pages, public repo https://github.com/nosilaax/MyPlanner). Every push to `main` republishes the `app\` folder automatically (`.github\workflows\pages.yml`).
 - **Sync (2026-12-14):** phone ⇄ computer sync through Supabase is built (`js/sync.js`, SQL in `context\supabase-setup.sql`). Tested against a pretend Supabase (28/28); not yet against Ali's real project. Setup steps: `app\README.md` › Turn on sync.
-- **Next:** Ali tries it locally and gives feedback; pick a host (GitHub Pages recommended) so it can be installed on the phone. See `context\backlog.md`.
+- **Next:** Ali adds the Pages address in Supabase (Authentication › URL Configuration), installs it on the phone, signs in to sync, and gives feedback. See `context\backlog.md`.
 
 ## What it does (requirements)
 - **R1 To-dos** (same as work version): Today / This Week tabs, running list, containers ("My own", or linked to a board card), check-off confetti, edit, details, drag or ⋮⋮ › Move to, move between tabs, clear completed, progress bar.
@@ -26,6 +27,7 @@ Forked from the work MyPlanner (Dataiku + Azure DevOps), which still lives on at
 - Build what's asked, then adjust together. Don't pile on unrequested features.
 
 ## Things to Remember
+- **Publishing changes:** commit and `git push` from the `MyPlanner` folder; the site updates in about a minute. The repo is **public** (the free plan needs that for Pages): never commit keys, backups or personal data. `.gitignore` keeps out `app\js\config.js`, backup files, and the old work files.
 - **Bump `CACHE_VERSION` in `app\sw.js`** whenever you change app files (tidies old cached copies). Since v3 the service worker is network-first, so changes show on the next refresh.
 - New JS file? Add it to `APP_FILES` in `app\sw.js` too, or it won't work offline.
 - The app must be opened through a web server (`npx serve app`), not by double-clicking `index.html` (JS modules don't load from `file://`).
@@ -42,4 +44,4 @@ Forked from the work MyPlanner (Dataiku + Azure DevOps), which still lives on at
 | `context\supabase-setup.sql` | The SQL that creates the Supabase table, privacy rules and attachments bucket | Setting up or changing Supabase |
 | `context\session-log.md` | Session history | Only when checking when something changed |
 
-**Work-version leftovers (not used by the personal app):** `MyPlanner\` (Dataiku webapp code), `context\ado-board.md`, `context\webapp-myplanner.md`. Kept for reference only; safe to delete whenever Ali wants.
+**Work-version leftovers (not used by the personal app):** `MyPlanner\` (Dataiku webapp code), `context\ado-board.md`, `context\webapp-myplanner.md`. Kept for reference only and git-ignored (not on GitHub); safe to delete whenever Ali wants.

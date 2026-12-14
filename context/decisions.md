@@ -2,6 +2,7 @@
 
 Part of the MyPlanner context. Newest first.
 
+- **2026-12-14 · Hosted on GitHub Pages from a public repo.** The free plan only allows Pages on public repos; Ali agreed public is fine because there are no secrets in the code and the data is protected by Supabase sign-in + Row Level Security. Published by a GitHub Actions workflow so the `app\` folder can stay where it is.
 - **2026-12-14 · Service worker switched to network-first (sw.js v3).** Cache-first meant new features (like Sync) didn't show until a second refresh, which confused things. Now online = newest files; offline (or no answer in 3 s) = cached copy.
 
 - **2026-12-14 · Sync with Supabase, whole planner as one JSON row per user.** Simplest thing that works for one person on two devices; no need to split the data into tables yet. Two devices can't overwrite each other blindly: uploads use a version number. If both changed, the most recent edit wins and the other copy is kept for download (no per-item merge yet).

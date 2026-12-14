@@ -57,4 +57,4 @@ Keys starting with `_` are screen-only and never saved.
 
 ## Verified 2026-12-14
 Playwright + Chrome against `npx http-server app`: desktop run 28/28 checks (to-dos, containers, notes + bell, buckets, quick add, arrows, editor with priority/date/tag/rich text/attachment/checklist, new bucket, calendar chips + quick add, save + reload, settings name, 2 themes), phone (iPhone 13 emulation) 6/6 (tab bar, note drag, arrows, no sideways overflow), PWA (service worker active, 22 files cached), backup → wipe → restore including an attachment's bytes. No console errors. Screenshots reviewed in Pixel Pink, Arcade Night, Classic Light.
-Not yet tested on a real phone (needs hosting first).
+Not yet tested on a real phone (hosted since 2026-12-14; Ali to try it).

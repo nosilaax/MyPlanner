@@ -7,6 +7,15 @@ Last verified: 2026-12-14
 - Needs a web server (ES modules don't load from `file://`). Easiest: `npx serve app` (needs Node.js) and open the address it prints. VS Code's "Live Server" extension also works.
 - The service worker (offline + install) only runs on `https://` or `http://localhost`. Opening it from another device via `http://192.168.x.x` works as a website but won't install. To install on a phone, host it on HTTPS.
 
+## Hosting (GitHub Pages)
+- Repo: https://github.com/nosilaax/MyPlanner (public). Site: https://nosilaax.github.io/MyPlanner/
+- `.github\workflows\pages.yml` publishes only the `app\` folder on every push to `main` (Pages' "deploy from branch" can't use an `app/` folder, so it uses GitHub Actions). Re-run by hand: repo › Actions › Publish to GitHub Pages › Run workflow.
+- GitHub CLI was installed without admin rights at `%LOCALAPPDATA%\Programs\gh-cli\bin\gh.exe` (not on PATH; winget's installer needed an admin prompt). Git uses it for GitHub sign-in (`gh auth setup-git`), so plain `git push` works.
+- Commits use GitHub's private no-reply email (repo-local git config), so Ali's real email isn't public.
+- Renaming the repo later changes the site address (the `/MyPlanner/` part). Then update Supabase's URL Configuration and reinstall the app on the phone.
+- Claude's in-app browser pane refuses service workers ("unknown error when fetching the script"); that's the pane, not the app. Headless Edge confirmed the worker registers on the live site.
+- In Git Bash, `python` is a Microsoft Store stub; use `py`.
+
 ## Gotchas
 - **Changed the app but the browser shows the old one?** Before sw.js v3 the app was cache-first, so one hard refresh (Ctrl+Shift+R) is needed once to get past the old service worker. From v3 on it's network-first: a normal refresh shows changes when online.
 - Added a file? Add it to `APP_FILES` in `sw.js`.
@@ -17,7 +26,7 @@ Last verified: 2026-12-14
 - From the work version: Windows paths with spaces need quotes; normalize CRLF→LF before scripted find/replace.
 
 ## Sync gotchas
-- Supabase › Authentication › URL Configuration › Site URL must be where the app runs (e.g. `http://localhost:3000`, later the GitHub Pages address), or the account confirmation email link goes nowhere useful.
+- Supabase › Authentication › URL Configuration › Site URL must be where the app runs (e.g. `http://localhost:3000`, now also `https://nosilaax.github.io/MyPlanner/`), or the account confirmation email link goes nowhere useful.
 - A missing `js/config.js` shows as a 404 in the browser console. That's normal (it's optional).
 - Sync tests used a pretend Supabase injected as `window.supabase` (test scripts not kept in the app folder).
 

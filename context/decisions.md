@@ -1,0 +1,19 @@
+# Decisions — MyPlanner (personal)
+
+Part of the MyPlanner context. Newest first.
+
+- **2026-12-14 · Service worker switched to network-first (sw.js v3).** Cache-first meant new features (like Sync) didn't show until a second refresh, which confused things. Now online = newest files; offline (or no answer in 3 s) = cached copy.
+
+- **2026-12-14 · Sync with Supabase, whole planner as one JSON row per user.** Simplest thing that works for one person on two devices; no need to split the data into tables yet. Two devices can't overwrite each other blindly: uploads use a version number. If both changed, the most recent edit wins and the other copy is kept for download (no per-item merge yet).
+- **2026-12-14 · Email + password sign-in (not magic link).** A magic link opens in Safari, not in the installed iPhone app (they have separate storage), so the app would never see the sign-in. After making the account, turn off new sign-ups in Supabase.
+- **2026-12-14 · The Supabase URL + publishable key are typed into Settings on each device**, not put in the code. Ali asked that the key not be stored in files or memory. It's still visible to that browser (any web app's key is), which is fine because Row Level Security only lets Ali's signed-in account read anything. Optional `js/config.js` is git-ignored. The app refuses a `sb_secret_`/service_role key.
+- **2026-12-14 · Supabase library kept as a local copy** (`vendor/supabase.js`) instead of loaded from a CDN, so the installed app still opens offline.
+
+- **2026-12-14 · Plain JavaScript (ES modules), no build step, no framework.** Reuses the proven work-version code almost line for line, Ali reads JS comfortably, and there's nothing to install to run it. Ali's separate "Second Brain" app uses Vite + React + TypeScript; merging the two later is possible but wasn't the priority here.
+- **2026-12-14 · PWA first, native later.** A PWA installs from the browser today. For a real app-store app later, wrap the same `app\` folder with Capacitor (no rewrite).
+- **2026-12-14 · Data on the device (localStorage + IndexedDB), with backup files.** No accounts or servers to set up. Trade-off: phone and computer don't sync. All storage code sits in `js/store.js` + `js/files.js` so a cloud backend (e.g. Supabase) can slot in later.
+- **2026-12-14 · ADO board → kanban with buckets Ali makes.** Kept from the ADO version: card editor with rich text, tags, priority, attachments (picker, drag-drop, paste), ◀ ▶ moves, WIP limits, to-do containers linked to board items. Dropped: team view, person colors, assignee/reassign, sprints, swimlanes, story points, value area, "Open in ADO". Added: due dates, quick add per bucket, filter box, Done-bucket switch, card colors via bucket colors.
+- **2026-12-14 · "Acceptance criteria" became "Notes"**, and "story containers" became "card containers" (their to-dos are the card's checklist).
+- **2026-12-14 · Calendar shows cards with due dates + reminders with bell dates.** To-dos have no dates, so they're not on it. Weeks start on Sunday.
+- **2026-12-14 · Note categories:** built-ins are General, Home, Planning (work had General, Admin, Work Planning).
+- **2026-12-14 · Screens:** Home (greeting, to-dos, reminders), Board, Calendar, switched by a top tab bar (desktop) or bottom tab bar (phone).

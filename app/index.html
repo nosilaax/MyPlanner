@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<!--
+  MyPlanner (personal version) — the one and only HTML page.
+
+  This is a "single page app": every screen (Home, Board, Calendar) lives in this file
+  and JavaScript just shows/hides them. The script that runs everything is js/main.js.
+
+  Element IDs matter: the JS finds elements by these IDs (all start with "mp-"),
+  so if you rename an ID here, search the js/ folder for it and rename it there too.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- viewport-fit=cover lets the app use the whole screen on phones with a notch -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>MyPlanner</title>
+  <meta name="description" content="My personal planner: to-dos, sticky-note reminders, a kanban board and a calendar.">
+
+  <!-- PWA bits: these make "Add to Home Screen" install it like an app -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#ff4fa3">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="MyPlanner">
+
+  <link rel="stylesheet" href="css/font-ps2p.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="mp-app" data-theme="pixel-pink" data-view="home">
+
+  <!-- Pixel-art icons. Each <symbol> is drawn once here and reused anywhere with <use href="#px-..."/>. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="px-star" viewBox="0 0 7 7" shape-rendering="crispEdges">
+        <rect x="3" y="0" width="1" height="7"/><rect x="0" y="3" width="7" height="1"/><rect x="2" y="2" width="3" height="3"/>
+      </symbol>
+      <symbol id="px-heart" viewBox="0 0 7 6" shape-rendering="crispEdges">
+        <rect x="1" y="0" width="2" height="1"/><rect x="4" y="0" width="2" height="1"/>
+        <rect x="0" y="1" width="7" height="2"/><rect x="1" y="3" width="5" height="1"/>
+        <rect x="2" y="4" width="3" height="1"/><rect x="3" y="5" width="1" height="1"/>
+      </symbol>
+      <symbol id="px-bell" viewBox="0 0 7 7" shape-rendering="crispEdges">
+        <rect x="3" y="0" width="1" height="1"/><rect x="2" y="1" width="3" height="1"/>
+        <rect x="1" y="2" width="5" height="3"/><rect x="0" y="5" width="7" height="1"/><rect x="3" y="6" width="1" height="1"/>
+      </symbol>
+      <symbol id="px-sort" viewBox="0 0 7 7" shape-rendering="crispEdges">
+        <rect x="1" y="0" width="1" height="1"/><rect x="0" y="1" width="3" height="1"/><rect x="1" y="2" width="1" height="5"/>
+        <rect x="5" y="0" width="1" height="5"/><rect x="4" y="5" width="3" height="1"/><rect x="5" y="6" width="1" height="1"/>
+      </symbol>
+      <symbol id="px-tag" viewBox="0 0 7 7" shape-rendering="crispEdges">
+        <rect x="0" y="1" width="5" height="1"/><rect x="0" y="2" width="6" height="1"/>
+        <rect x="0" y="3" width="1" height="1"/><rect x="2" y="3" width="5" height="1"/>
+        <rect x="0" y="4" width="6" height="1"/><rect x="0" y="5" width="5" height="1"/>
+      </symbol>
+      <symbol id="px-clip" viewBox="0 0 7 8" shape-rendering="crispEdges">
+        <rect x="2" y="0" width="3" height="1"/><rect x="1" y="1" width="1" height="6"/><rect x="5" y="1" width="1" height="5"/>
+        <rect x="3" y="2" width="1" height="5"/><rect x="2" y="7" width="1" height="1"/>
+      </symbol>
+      <symbol id="px-home" viewBox="0 0 7 7" shape-rendering="crispEdges">
+        <rect x="3" y="0" width="1" height="1"/><rect x="2" y="1" width="3" height="1"/><rect x="1" y="2" width="5" height="1"/>
+        <rect x="0" y="3" width="7" height="1"/><rect x="1" y="4" width="5" height="3"/>
+      </symbol>
+      <symbol id="px-board" viewBox="0 0 7 7" shape-rendering="crispEdges">
+        <rect x="0" y="0" width="2" height="7"/><rect x="2.5" y="0" width="2" height="5"/><rect x="5" y="0" width="2" height="3"/>
+      </symbol>
+      <symbol id="px-cal" viewBox="0 0 7 7" shape-rendering="crispEdges">
+        <rect x="1" y="0" width="1" height="1"/><rect x="5" y="0" width="1" height="1"/>
+        <rect x="0" y="1" width="7" height="2"/><rect x="0" y="3" width="1" height="4"/><rect x="6" y="3" width="1" height="4"/>
+        <rect x="0" y="6" width="7" height="1"/><rect x="2" y="4" width="1" height="1"/><rect x="4" y="4" width="1" height="1"/>
+      </symbol>
+      <symbol id="px-gear" viewBox="0 0 7 7" shape-rendering="crispEdges">
+        <rect x="3" y="0" width="1" height="1"/><rect x="0" y="3" width="1" height="1"/><rect x="6" y="3" width="1" height="1"/><rect x="3" y="6" width="1" height="1"/>
+        <rect x="1" y="1" width="5" height="1"/><rect x="1" y="5" width="5" height="1"/><rect x="1" y="2" width="1" height="3"/><rect x="5" y="2" width="1" height="3"/>
+      </symbol>
+      <symbol id="px-check" viewBox="0 0 7 7" shape-rendering="crispEdges">
+        <rect x="0" y="0" width="7" height="1"/><rect x="0" y="6" width="7" height="1"/><rect x="0" y="0" width="1" height="7"/><rect x="6" y="0" width="1" height="7"/>
+        <rect x="2" y="3" width="1" height="1"/><rect x="3" y="4" width="1" height="1"/><rect x="4" y="2" width="1" height="2"/>
+      </symbol>
+    </defs>
+  </svg>
+  <div class="mp-stars" aria-hidden="true"></div>
+
+  <!-- ===================================================== header (logo, screen tabs, theme, settings) -->
+  <header class="mp-header">
+    <div class="mp-brand">
+      <svg class="mp-icon mp-heart"><use href="#px-heart"/></svg>
+      <span>MyPlanner</span>
+    </div>
+    <!-- Screen tabs. On a phone the same buttons move to a bar at the bottom (see style.css). -->
+    <nav id="mp-nav" class="mp-nav" aria-label="Screens">
+      <a class="mp-nav-btn is-active" href="#home" data-nav="home" aria-current="page"><svg class="mp-icon"><use href="#px-home"/></svg><span>Home</span></a>
+      <a class="mp-nav-btn" href="#board" data-nav="board"><svg class="mp-icon"><use href="#px-board"/></svg><span>Board</span></a>
+      <a class="mp-nav-btn" href="#calendar" data-nav="calendar"><svg class="mp-icon"><use href="#px-cal"/></svg><span>Calendar</span></a>
+    </nav>
+    <div class="mp-header-actions">
+      <span id="mp-save" class="mp-save" aria-live="polite"></span>
+      <div class="mp-theme-wrap">
+        <button id="mp-theme-btn" class="mp-btn mp-btn-ghost" aria-haspopup="true" aria-expanded="false">
+          <span class="mp-swatch-dot"></span> <span class="mp-hide-sm">Theme</span>
+        </button>
+        <div id="mp-theme-menu" class="mp-theme-menu" role="menu" hidden></div>
+      </div>
+      <button id="mp-settings-btn" class="mp-icon-btn" type="button" aria-haspopup="dialog" aria-label="Settings" title="Settings">
+        <svg class="mp-icon" aria-hidden="true"><use href="#px-gear"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ===================================================== HOME screen: greeting, to-dos, sticky notes -->
+  <main id="mp-view-home" class="mp-view" data-view="home">
+    <section class="mp-hero mp-card">
+      <svg class="mp-icon mp-hero-star s1"><use href="#px-star"/></svg>
+      <svg class="mp-icon mp-hero-star s2"><use href="#px-star"/></svg>
+      <svg class="mp-icon mp-hero-star s3"><use href="#px-star"/></svg>
+      <h1 class="mp-greeting"><span id="mp-greeting-text" class="mp-type">Welcome!</span></h1>
+      <p id="mp-subline" class="mp-subline">Loading your day&hellip;</p>
+      <!-- Stat chips are buttons so tapping one jumps to the matching screen -->
+      <div class="mp-stats">
+        <button type="button" class="mp-stat" data-goto="board"><span id="mp-stat-active" class="mp-stat-num">&ndash;</span><span class="mp-stat-label">cards in progress</span></button>
+        <button type="button" class="mp-stat" data-goto="todos"><span id="mp-stat-todos" class="mp-stat-num">&ndash;</span><span class="mp-stat-label">to-dos left today</span></button>
+        <button type="button" class="mp-stat" data-goto="calendar"><span id="mp-stat-rem" class="mp-stat-num">&ndash;</span><span class="mp-stat-label">due today</span></button>
+      </div>
+    </section>
+
+    <div class="mp-grid">
+      <!-- ---------- To-dos -->
+      <section id="mp-todos-card" class="mp-card mp-todos-card">
+        <div class="mp-section-head">
+          <h2 class="mp-h2"><svg class="mp-icon"><use href="#px-heart"/></svg> To-Dos</h2>
+          <div class="mp-tabs" role="tablist">
+            <button class="mp-tab is-active" role="tab" aria-selected="true" data-list="daily">Today</button>
+            <button class="mp-tab" role="tab" aria-selected="false" data-list="weekly">This Week</button>
+          </div>
+        </div>
+        <div class="mp-progress" aria-hidden="true"><div id="mp-progress-bar" class="mp-progress-bar"></div></div>
+        <p id="mp-progress-label" class="mp-muted mp-small"></p>
+        <form id="mp-todo-form" class="mp-add" autocomplete="off">
+          <input id="mp-todo-input" class="mp-input" maxlength="500" placeholder="Add a to-do for today&hellip;" aria-label="New to-do">
+          <button class="mp-btn mp-btn-primary" type="submit">Add</button>
+        </form>
+        <div id="mp-todo-body" class="mp-todo-body">
+          <p id="mp-todo-unsorted" class="mp-todo-label" hidden>Running list</p>
+          <ul id="mp-todo-list" class="mp-list"></ul>
+          <div id="mp-boxes" class="mp-boxes"></div>
+        </div>
+        <div class="mp-list-foot mp-todo-foot">
+          <button id="mp-box-new" class="mp-btn mp-btn-sm" type="button" aria-haspopup="dialog" aria-expanded="false" data-key="box-new">+ Container</button>
+          <button id="mp-todo-clear" class="mp-link-btn" type="button" title="Removes checked-off to-dos from this tab">Clear completed</button>
+        </div>
+      </section>
+
+      <!-- ---------- Reminders (sticky notes) -->
+      <section class="mp-card mp-rem-card">
+        <div class="mp-section-head">
+          <div class="mp-head-title">
+            <h2 class="mp-h2"><svg class="mp-icon mp-bell"><use href="#px-bell"/></svg> Reminders</h2>
+            <button id="mp-rem-sort" class="mp-icon-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Sort sticky notes" title="Sort sticky notes">
+              <svg class="mp-icon" aria-hidden="true"><use href="#px-sort"/></svg>
+            </button>
+            <div id="mp-rem-sort-menu" class="mp-pop mp-sort-menu" role="menu" aria-label="Sort sticky notes" hidden></div>
+          </div>
+          <button id="mp-rem-new" class="mp-btn mp-btn-primary mp-btn-sm" type="button">+ Note</button>
+        </div>
+        <div id="mp-notes" class="mp-notes" role="region" aria-label="Sticky notes">
+          <div id="mp-notes-empty" class="mp-notes-empty">No sticky notes yet. Hit &ldquo;+ Note&rdquo; to stick one up!</div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ===================================================== BOARD screen: kanban with your own buckets -->
+  <main id="mp-view-board" class="mp-view" data-view="board" hidden>
+    <section class="mp-card mp-board-card">
+      <div class="mp-section-head">
+        <div class="mp-head-title">
+          <h2 class="mp-h2"><svg class="mp-icon"><use href="#px-star"/></svg> My Board</h2>
+        </div>
+        <div class="mp-head-actions">
+          <span id="mp-board-meta" class="mp-muted"></span>
+          <input id="mp-board-search" class="mp-input mp-input-sm mp-board-search" type="search" placeholder="Filter cards&hellip;" aria-label="Filter cards by title or tag">
+          <button id="mp-bucket-new" class="mp-btn" type="button" aria-haspopup="dialog" aria-expanded="false">+ Bucket</button>
+          <button id="mp-board-new" class="mp-btn mp-btn-primary" type="button">+ New card</button>
+        </div>
+      </div>
+      <div id="mp-board" class="mp-board"></div>
+    </section>
+  </main>
+
+  <!-- ===================================================== CALENDAR screen: month grid + the picked day's list -->
+  <main id="mp-view-calendar" class="mp-view" data-view="calendar" hidden>
+    <section class="mp-card mp-cal-card">
+      <div class="mp-section-head">
+        <h2 class="mp-h2"><svg class="mp-icon"><use href="#px-cal"/></svg> <span id="mp-cal-title">Calendar</span></h2>
+        <div class="mp-head-actions">
+          <div class="mp-cal-filters" role="group" aria-label="What to show">
+            <label class="mp-check-label"><input type="checkbox" id="mp-cal-show-cards" checked> Cards</label>
+            <label class="mp-check-label"><input type="checkbox" id="mp-cal-show-notes" checked> Reminders</label>
+          </div>
+          <button id="mp-cal-prev" class="mp-btn mp-btn-sm" type="button" aria-label="Previous month">&#9664;</button>
+          <button id="mp-cal-today" class="mp-btn mp-btn-sm" type="button">Today</button>
+          <button id="mp-cal-next" class="mp-btn mp-btn-sm" type="button" aria-label="Next month">&#9654;</button>
+        </div>
+      </div>
+      <div id="mp-cal-grid" class="mp-cal-grid" role="grid" aria-labelledby="mp-cal-title"></div>
+    </section>
+    <section class="mp-card mp-cal-day-card">
+      <div class="mp-section-head">
+        <h2 class="mp-h2" id="mp-cal-day-title">Today</h2>
+        <div class="mp-head-actions">
+          <button id="mp-cal-add-card" class="mp-btn mp-btn-sm" type="button">+ Card due this day</button>
+          <button id="mp-cal-add-note" class="mp-btn mp-btn-sm mp-btn-primary" type="button">+ Reminder</button>
+        </div>
+      </div>
+      <ul id="mp-cal-day-list" class="mp-list mp-cal-day-list"></ul>
+    </section>
+  </main>
+
+  <footer class="mp-footer mp-muted mp-small">
+    Everything is saved on this device. Use Settings &rsaquo; Download a backup now and then.
+  </footer>
+
+  <!-- ===================================================== bottom tab bar (phones only; CSS hides it on wide screens) -->
+  <nav id="mp-tabbar" class="mp-tabbar" aria-label="Screens">
+    <a class="mp-tabbar-btn is-active" href="#home" data-nav="home"><svg class="mp-icon"><use href="#px-home"/></svg><span>Home</span></a>
+    <a class="mp-tabbar-btn" href="#board" data-nav="board"><svg class="mp-icon"><use href="#px-board"/></svg><span>Board</span></a>
+    <a class="mp-tabbar-btn" href="#calendar" data-nav="calendar"><svg class="mp-icon"><use href="#px-cal"/></svg><span>Calendar</span></a>
+  </nav>
+
+  <!-- ===================================================== card editor (pop-up for editing or creating a card) -->
+  <div id="mp-modal" class="mp-modal" hidden>
+    <div class="mp-modal-backdrop" id="mp-ed-backdrop"></div>
+    <div class="mp-modal-box mp-card" role="dialog" aria-modal="true" aria-labelledby="mp-ed-heading">
+      <svg class="mp-icon mp-hero-star mp-modal-star s1"><use href="#px-star"/></svg>
+      <svg class="mp-icon mp-hero-star mp-modal-star s2"><use href="#px-star"/></svg>
+      <form id="mp-ed-form" class="mp-ed-form" novalidate autocomplete="off">
+        <div class="mp-modal-head">
+          <h2 class="mp-h2" id="mp-ed-heading"><svg class="mp-icon"><use href="#px-star"/></svg> <span id="mp-ed-heading-text">Edit card</span></h2>
+          <div class="mp-modal-head-actions">
+            <button type="button" class="mp-x mp-modal-x" id="mp-ed-x" aria-label="Close">&times;</button>
+          </div>
+        </div>
+
+        <div class="mp-modal-body">
+          <div id="mp-ed-fields" class="mp-ed-fields">
+            <label class="mp-field">
+              <span class="mp-field-label">Title</span>
+              <input id="mp-ed-title" class="mp-input" maxlength="255" required>
+            </label>
+            <div class="mp-ed-grid">
+              <label class="mp-field"><span class="mp-field-label">Bucket</span><select id="mp-ed-bucket" class="mp-input mp-select"></select></label>
+              <label class="mp-field"><span class="mp-field-label">Priority</span><select id="mp-ed-priority" class="mp-input mp-select"></select></label>
+              <label class="mp-field"><span class="mp-field-label">Due date</span><input id="mp-ed-due" class="mp-input" type="date"></label>
+            </div>
+            <div class="mp-field">
+              <span class="mp-field-label" id="mp-ed-tags-label">Tags</span>
+              <div id="mp-ed-tags" class="mp-tags">
+                <input id="mp-ed-tag-input" class="mp-tag-input" maxlength="100" placeholder="Add a tag, press Enter" aria-labelledby="mp-ed-tags-label">
+              </div>
+            </div>
+            <div class="mp-field">
+              <span class="mp-field-label" id="mp-ed-desc-label">Description</span>
+              <div id="mp-ed-desc" class="mp-rte"></div>
+            </div>
+            <div class="mp-field">
+              <span class="mp-field-label" id="mp-ed-notes-label">Notes</span>
+              <div id="mp-ed-notes" class="mp-rte"></div>
+            </div>
+            <!-- To-dos linked to this card (they live in a to-do container on the Home screen) -->
+            <div class="mp-field" id="mp-ed-todos-field">
+              <span class="mp-field-label">Checklist <span id="mp-ed-todos-count"></span></span>
+              <div id="mp-ed-todos" class="mp-ed-todos"></div>
+            </div>
+            <div class="mp-field">
+              <span class="mp-field-label" id="mp-ed-files-label">Attachments <span id="mp-ed-files-count"></span></span>
+              <div id="mp-ed-files" class="mp-files" tabindex="0" role="group" aria-labelledby="mp-ed-files-label" aria-describedby="mp-ed-files-hint">
+                <ul id="mp-ed-files-list" class="mp-files-list"></ul>
+                <div class="mp-files-bar">
+                  <button type="button" class="mp-btn mp-btn-sm" id="mp-ed-files-add"><svg class="mp-icon"><use href="#px-clip"/></svg> Add files</button>
+                  <span id="mp-ed-files-hint" class="mp-files-hint">or drop them here &middot; click here and press Ctrl+V to paste a screenshot &middot; up to 25 MB each</span>
+                </div>
+                <input type="file" id="mp-ed-files-input" multiple hidden>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mp-modal-foot">
+          <button type="button" class="mp-link-btn mp-ed-delete" id="mp-ed-delete">Delete card</button>
+          <div id="mp-ed-msg" class="mp-ed-msg" aria-live="polite"></div>
+          <div id="mp-ed-confirm" class="mp-ed-confirm" hidden>
+            <span id="mp-ed-confirm-text">Discard your changes?</span>
+            <button type="button" class="mp-btn mp-btn-sm" id="mp-ed-discard">Discard</button>
+            <button type="button" class="mp-btn mp-btn-sm mp-btn-primary" id="mp-ed-keep">Keep editing</button>
+          </div>
+          <div id="mp-ed-actions" class="mp-ed-actions">
+            <button type="button" class="mp-btn" id="mp-ed-cancel">Cancel</button>
+            <button type="submit" class="mp-btn mp-btn-primary" id="mp-ed-save">Save</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================== settings (name, backup, restore) -->
+  <div id="mp-settings" class="mp-modal" hidden>
+    <div class="mp-modal-backdrop" id="mp-set-backdrop"></div>
+    <div class="mp-modal-box mp-card mp-settings-box" role="dialog" aria-modal="true" aria-labelledby="mp-set-heading">
+      <div class="mp-modal-head">
+        <h2 class="mp-h2" id="mp-set-heading"><svg class="mp-icon"><use href="#px-gear"/></svg> Settings</h2>
+        <button type="button" class="mp-x mp-modal-x" id="mp-set-x" aria-label="Close">&times;</button>
+      </div>
+      <div class="mp-modal-body mp-set-body">
+        <form id="mp-set-name-form" class="mp-field" autocomplete="off">
+          <span class="mp-field-label">Your name (for the greeting)</span>
+          <div class="mp-add">
+            <input id="mp-set-name" class="mp-input" maxlength="40" placeholder="Ali">
+            <button class="mp-btn mp-btn-primary" type="submit">Save</button>
+          </div>
+        </form>
+        <div class="mp-field" id="mp-sync">
+          <span class="mp-field-label">Sync (phone &#8644; computer)</span>
+          <p id="mp-sync-status" class="mp-small mp-muted mp-set-p"></p>
+          <!-- Step 1: where your Supabase project is. Saved in THIS browser only, never in the code. -->
+          <form id="mp-sync-connect" class="mp-sync-form" autocomplete="off" hidden>
+            <p class="mp-small mp-muted mp-set-p">From Supabase › Project Settings › API Keys: the Project URL and the <b>publishable</b> key (never the secret one). They're kept only in this browser.</p>
+            <input id="mp-sync-url" class="mp-input" type="url" placeholder="https://xxxx.supabase.co" aria-label="Supabase Project URL">
+            <input id="mp-sync-key" class="mp-input" type="password" placeholder="sb_publishable_…" aria-label="Supabase publishable key">
+            <div class="mp-pop-row"><button class="mp-btn mp-btn-sm mp-btn-primary" type="submit">Connect to Supabase</button></div>
+          </form>
+          <!-- Step 2: sign in. -->
+          <form id="mp-sync-form" class="mp-sync-form" hidden>
+            <input id="mp-sync-email" class="mp-input" type="email" autocomplete="username" placeholder="Email" aria-label="Email">
+            <input id="mp-sync-pass" class="mp-input" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
+            <div class="mp-pop-row">
+              <button class="mp-btn mp-btn-sm mp-btn-primary" type="submit">Sign in</button>
+              <button id="mp-sync-signup" class="mp-btn mp-btn-sm" type="button">Create my account</button>
+            </div>
+          </form>
+          <div id="mp-sync-on" class="mp-pop-row" hidden>
+            <button id="mp-sync-now" class="mp-btn mp-btn-sm mp-btn-primary" type="button">Sync now</button>
+            <button id="mp-sync-out" class="mp-btn mp-btn-sm" type="button">Sign out</button>
+          </div>
+          <!-- First time on a device when the cloud already has data: pick one. -->
+          <div id="mp-sync-choose" class="mp-pop-confirm" hidden>
+            <div id="mp-sync-choose-text"></div>
+            <div class="mp-pop-row">
+              <button id="mp-sync-use-cloud" class="mp-btn mp-btn-sm mp-btn-primary" type="button">Use the cloud copy</button>
+              <button id="mp-sync-use-here" class="mp-btn mp-btn-sm" type="button">Use this device's copy</button>
+            </div>
+          </div>
+          <!-- After a conflict: the copy that wasn't kept. -->
+          <div id="mp-sync-other" class="mp-pop-row" hidden>
+            <button id="mp-sync-other-dl" class="mp-btn mp-btn-sm" type="button">Download the other copy</button>
+            <button id="mp-sync-other-clear" class="mp-btn mp-btn-sm" type="button">Forget it</button>
+          </div>
+          <p id="mp-sync-msg" class="mp-small mp-set-p" aria-live="polite"></p>
+          <div class="mp-pop-row"><button id="mp-sync-forget" class="mp-btn mp-btn-sm" type="button" hidden>Disconnect Supabase on this device</button></div>
+        </div>
+        <div class="mp-field">
+          <span class="mp-field-label">Backup</span>
+          <p class="mp-small mp-muted mp-set-p">Your planner is saved on this device (and in Supabase when sync is on). Download a backup file now and then to be safe.</p>
+          <div class="mp-pop-row">
+            <button id="mp-set-export" class="mp-btn mp-btn-sm mp-btn-primary" type="button">Download a backup</button>
+            <button id="mp-set-import" class="mp-btn mp-btn-sm" type="button">Restore from a backup&hellip;</button>
+            <input id="mp-set-import-file" type="file" accept=".json,application/json" hidden>
+          </div>
+          <div id="mp-set-import-confirm" class="mp-pop-confirm" hidden>
+            <div id="mp-set-import-text"></div>
+            <div class="mp-pop-row">
+              <button id="mp-set-import-yes" class="mp-btn mp-btn-sm mp-btn-danger" type="button">Replace everything</button>
+              <button id="mp-set-import-no" class="mp-btn mp-btn-sm" type="button">Cancel</button>
+            </div>
+          </div>
+          <p id="mp-set-msg" class="mp-small mp-set-p" aria-live="polite"></p>
+        </div>
+        <div class="mp-field">
+          <span class="mp-field-label">Storage</span>
+          <p id="mp-set-storage" class="mp-small mp-muted mp-set-p"></p>
+        </div>
+        <div class="mp-field">
+          <span class="mp-field-label">Install on your phone</span>
+          <p class="mp-small mp-muted mp-set-p">iPhone: open this page in Safari, tap Share, then &ldquo;Add to Home Screen&rdquo;. Android: open it in Chrome, tap the &#8942; menu, then &ldquo;Install app&rdquo; (or &ldquo;Add to Home screen&rdquo;).</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shared pop-overs, filled in by the JS when needed -->
+  <div id="mp-note-pop" class="mp-pop mp-note-pop" role="dialog" hidden></div>
+  <div id="mp-todo-pop" class="mp-pop mp-todo-pop" role="dialog" hidden></div>
+  <div id="mp-bucket-pop" class="mp-pop mp-bucket-pop" role="dialog" hidden></div>
+
+  <div id="mp-toasts" class="mp-toasts" aria-live="polite"></div>
+</div>
+
+<!-- type="module" lets the JS files import each other. It needs a web server (not double-clicking the file). -->
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

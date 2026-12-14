@@ -1,0 +1,7 @@
+# Session Log — MyPlanner (personal)
+
+Part of the MyPlanner context. Read `context\CONTEXT.md` first.
+
+- **2026-12-07 → 2026-12-10 (work version)**: Built MyPlanner as a Dataiku webapp with an Azure DevOps kanban (two-way sync, team board, story editor, attachments), to-dos with ADO-task containers, sticky-note reminders and 8 themes. That code is in `MyPlanner\` and is not used by the personal app.
+- **2026-12-14**: Started the personal version in `app\`. Ported to-dos, containers, sticky notes, themes, greeting, card editor (rich text, tags, attachments via IndexedDB) from the work code. Replaced the ADO board with a kanban of user-made buckets (Done-bucket switch, card limits, quick add, filter, ◀ ▶). Added a Calendar screen, Settings (name, backup/restore), phone layout with bottom tab bar, and PWA install/offline (manifest, service worker, icons). Rewrote the context docs for the personal version. Tested with Playwright (desktop 28/28, phone 6/6, PWA + backup round-trip). Not hosted yet.
+- **2026-12-14 (later)**: Added Supabase sync (`js/sync.js`, `vendor/supabase.js`, Settings › Sync panel, `context\supabase-setup.sql`, `.gitignore`, `js/config.example.js`). Existing device data uploads on first sign-in. Tested with Playwright against a pretend Supabase server: 28/28 (migration, second device, attachments both ways, offline edits + conflict, first-connect choice, secret key refused, reload, sign-out, no-sync device unaffected). Not yet tried against the real Supabase project.

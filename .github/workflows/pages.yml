@@ -1,0 +1,37 @@
+# Publishes the planner to GitHub Pages.
+# Every time something is pushed to the "main" branch, this copies the
+# contents of the app/ folder to the website. Nothing else (context/ docs,
+# this file) is put on the site. There is no build step: the app is plain
+# HTML/CSS/JS, so the files are published exactly as they are.
+name: Publish to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # lets you re-publish by hand from the Actions tab
+
+# The minimum access the publish step needs.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# If two pushes happen close together, finish the first publish before the next.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app # only the app folder goes on the website
+      - id: deployment
+        uses: actions/deploy-pages@v4

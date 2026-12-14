@@ -1,0 +1,11 @@
+# Your own Supabase connection details (optional file; see app/js/config.example.js)
+app/js/config.js
+# Never commit backups of your planner data
+*backup*.json
+myplanner-other-copy-*.json
+node_modules/
+
+# Old work files that are not part of this personal planner: keep them out of the repo
+/MyPlanner/
+context/ado-board.md
+context/webapp-myplanner.md

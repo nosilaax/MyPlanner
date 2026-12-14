@@ -1,0 +1,305 @@
+/* =====================================================================
+   store.js — where your data lives, and how it's saved.
+
+   Everything you make in the app (to-dos, sticky notes, buckets, cards,
+   your name, your theme) is ONE JavaScript object: state.data.
+   save() writes it to the browser's localStorage as JSON text.
+
+   This file is the "seam" for cloud sync: localStorage is always the
+   first place data is saved (so the app works with no internet), and
+   sync.js copies it to/from Supabase. It hears about every save through
+   onSaved() below, and puts cloud data in with replaceData().
+   The rest of the app just edits state.data and calls save().
+
+   Attachments (files) are too big for localStorage, so they live in
+   IndexedDB instead. See files.js.
+
+   THE DATA SHAPE (version 1):
+   {
+     version: 1,
+     name: "Ali",                 greeting name ("" = "friend")
+     theme: "pixel-pink",
+     todos: {
+       daily:  [to-do, ...],      the Today tab
+       weekly: [to-do, ...],      the This Week tab
+       boxes:  [container, ...]   containers for both tabs (each says which tab it's in)
+     },
+       to-do      = { id, text, done, box, desc }        box "" = running list
+       container  = { id, list:"daily"|"weekly", kind:"custom"|"card", title, color, collapsed, card? }
+                    a "card" container is linked to a board card (card = the card's id)
+     categories: [{ id, name, color }],                 YOUR sticky-note categories (built-ins aren't stored)
+     reminders:  [{ id, text, body, created, due, cat, x, y }]   sticky notes
+                    due = "YYYY-MM-DD" or "", x = 0..1 across the board, y = pixels down
+     board: {
+       buckets: [{ id, name, color, wip, done }],       columns, in order. done = "finished" bucket
+       cards:   [{ id, title, bucket, priority, due, tags, desc, notes, files, created, updated }]
+                    priority 0 none, 1 high, 2 medium, 3 low. desc/notes are (cleaned) HTML.
+                    files = [{ id, name, size, type, date }]  (the bytes are in IndexedDB)
+     },
+     updated: 1765700000000       when it was last saved (ms since 1970)
+   }
+   ===================================================================== */
+import { $, uid, parseDay, toast } from "./utils.js";
+
+export const LS_DATA = "myplanner.data";     // localStorage key for everything
+export const LS_THEME = "myplanner.theme";   // theme is also kept on its own so it applies before data loads
+export const DATA_VERSION = 1;
+
+// Limits keep a runaway bug (or paste) from filling the device's storage.
+export const MAX_BOXES = 50;
+export const MAX_NOTES = 300;
+export const MAX_CATS = 30;
+export const MAX_BUCKETS = 20;
+export const MAX_CARDS = 2000;
+
+// Sticky-note categories that always exist. Yours are added in state.data.categories.
+export const BUILTIN_CATS = [
+  { id: "general",  name: "General",  color: "#fff1a8" },
+  { id: "home",     name: "Home",     color: "#cfe6ff" },
+  { id: "planning", name: "Planning", color: "#cdf3d6" }
+];
+
+// Card priorities. 0 = none. The number is what's saved; the name is what you see.
+export const PRIORITIES = [
+  { value: 0, name: "None" },
+  { value: 1, name: "High" },
+  { value: 2, name: "Medium" },
+  { value: 3, name: "Low" }
+];
+
+// The buckets a brand-new board starts with. You can rename, recolor, reorder or delete them.
+function starterBuckets() {
+  return [
+    { id: "k_" + uid(), name: "To Do", color: "", wip: 0, done: false },
+    { id: "k_" + uid(), name: "Doing", color: "", wip: 0, done: false },
+    { id: "k_" + uid(), name: "Done",  color: "", wip: 0, done: true }
+  ];
+}
+
+/* ------------------------------------------------------------ app state
+   state.data is saved. Everything else in `state` is just "what the screen is doing right now". */
+export const state = {
+  data: emptyData(),
+  list: "daily",      // which to-do tab is showing
+  notified: {},       // reminders we've already popped a toast for this session
+  view: "home",       // which screen is showing: home, board or calendar
+  savedAt: 0,         // when the data on this device was last changed (ms). Sync uses it to pick the newer copy.
+  loaded: false
+};
+
+export function emptyData() {
+  return {
+    version: DATA_VERSION, name: "", theme: null,
+    todos: { daily: [], weekly: [], boxes: [] },
+    categories: [], reminders: [],
+    board: { buckets: starterBuckets(), cards: [] }
+  };
+}
+
+/* ------------------------------------------------------------ normalize
+   normalize() takes whatever came out of storage (or a backup file) and returns clean data:
+   missing pieces are filled in, broken pieces are dropped. It means the rest of the app can
+   trust the data shape and never crash on an old or hand-edited save. */
+const isHex = (c) => /^#[0-9a-f]{6}$/i.test(c || "");
+const str = (v, max) => (typeof v === "string" ? v : "").slice(0, max);
+
+export function normalize(d) {
+  const out = emptyData();
+  if (!d || typeof d !== "object") { return out; }
+  out.name = str(d.name, 40).trim();
+  out.theme = typeof d.theme === "string" ? d.theme : null;
+
+  // Categories: drop any that clash with a built-in or each other.
+  const seen = {};
+  BUILTIN_CATS.forEach((c) => { seen[c.id] = true; });
+  out.categories = (Array.isArray(d.categories) ? d.categories : []).filter((c) => {
+    const ok = c && typeof c.id === "string" && !seen[c.id] && typeof c.name === "string" && c.name.trim() && isHex(c.color);
+    if (ok) { seen[c.id] = true; }
+    return ok;
+  }).slice(0, MAX_CATS).map((c) => ({ id: c.id, name: c.name.trim().slice(0, 40), color: c.color.toLowerCase() }));
+
+  out.reminders = (Array.isArray(d.reminders) ? d.reminders : []).map((r) => normNote(r, seen)).filter(Boolean).slice(0, MAX_NOTES);
+  out.board = normBoard(d.board);
+  out.todos = normTodos(d.todos, out.board);
+  return out;
+}
+
+function normNote(r, cats) {
+  if (!r || typeof r !== "object") { return null; }
+  const due = typeof r.due === "string" ? r.due.slice(0, 10) : "";
+  const note = {
+    id: typeof r.id === "string" && r.id ? r.id : uid(),
+    text: str(r.text, 120),
+    body: str(r.body, 2000),
+    created: typeof r.created === "number" && r.created > 0 ? r.created : Date.now(),
+    due: parseDay(due) ? due : "",
+    cat: cats[r.cat] ? r.cat : "general",
+    x: typeof r.x === "number" && isFinite(r.x) ? r.x : null,   // null = "find it a free spot"
+    y: typeof r.y === "number" && isFinite(r.y) ? r.y : null
+  };
+  return note.text.trim() || note.body.trim() ? note : null;   // empty notes are dropped
+}
+
+function normBoard(b) {
+  b = b && typeof b === "object" ? b : {};
+  const buckets = [], byId = {};
+  (Array.isArray(b.buckets) ? b.buckets : []).forEach((k) => {
+    if (!k || typeof k.id !== "string" || !k.id || byId[k.id] || buckets.length >= MAX_BUCKETS) { return; }
+    const name = str(k.name, 40).trim();
+    if (!name) { return; }
+    const bucket = { id: k.id, name, color: isHex(k.color) ? k.color.toLowerCase() : "",
+      wip: Number.isInteger(k.wip) && k.wip > 0 ? Math.min(k.wip, 99) : 0, done: !!k.done };
+    byId[k.id] = bucket;
+    buckets.push(bucket);
+  });
+  if (!buckets.length) { starterBuckets().forEach((k) => { byId[k.id] = k; buckets.push(k); }); }
+
+  const cards = [], cardIds = {};
+  (Array.isArray(b.cards) ? b.cards : []).forEach((c) => {
+    if (!c || typeof c.id !== "string" || !c.id || cardIds[c.id] || cards.length >= MAX_CARDS) { return; }
+    const title = str(c.title, 255).trim();
+    if (!title) { return; }
+    const due = typeof c.due === "string" ? c.due.slice(0, 10) : "";
+    cardIds[c.id] = true;
+    cards.push({
+      id: c.id,
+      title,
+      bucket: byId[c.bucket] ? c.bucket : buckets[0].id,     // a card whose bucket vanished goes to the first one
+      priority: [0, 1, 2, 3].indexOf(c.priority) >= 0 ? c.priority : 0,
+      due: parseDay(due) ? due : "",
+      tags: (Array.isArray(c.tags) ? c.tags : []).filter((t) => typeof t === "string" && t.trim()).map((t) => t.trim().slice(0, 100)).slice(0, 30),
+      desc: str(c.desc, 50000),
+      notes: str(c.notes, 50000),
+      files: (Array.isArray(c.files) ? c.files : []).filter((f) => f && typeof f.id === "string" && typeof f.name === "string")
+        .map((f) => ({ id: f.id, name: f.name.slice(0, 255), size: typeof f.size === "number" ? f.size : 0,
+          type: str(f.type, 100), date: typeof f.date === "number" ? f.date : Date.now() })),
+      created: typeof c.created === "number" ? c.created : Date.now(),
+      updated: typeof c.updated === "number" ? c.updated : Date.now()
+    });
+  });
+  return { buckets, cards };
+}
+
+// Same rules as the work version's to-dos, minus the Azure DevOps bits.
+function normTodos(t, board) {
+  t = t && typeof t === "object" ? t : {};
+  const out = { daily: [], weekly: [], boxes: [] }, byId = {}, cardBoxes = {};
+  (Array.isArray(t.boxes) ? t.boxes : []).forEach((b) => {
+    if (!b || typeof b.id !== "string" || !b.id || byId[b.id] || (b.list !== "daily" && b.list !== "weekly") ||
+        (b.kind !== "card" && b.kind !== "custom") || out.boxes.length >= MAX_BOXES) { return; }
+    const box = { id: b.id, list: b.list, kind: b.kind, title: str(b.title, 120).trim(),
+      color: isHex(b.color) ? b.color.toLowerCase() : "", collapsed: !!b.collapsed };
+    if (b.kind === "card") {
+      // One container per card per tab. (A deleted card's container is kept, greyed out, so its to-dos aren't lost.)
+      if (typeof b.card !== "string" || !b.card || cardBoxes[b.list + ":" + b.card]) { return; }
+      cardBoxes[b.list + ":" + b.card] = true;
+      box.card = b.card;
+      const card = board.cards.find((c) => c.id === b.card);
+      if (card) { box.title = card.title.slice(0, 120); }
+    }
+    if (!box.title) { return; }
+    byId[b.id] = box;
+    out.boxes.push(box);
+  });
+  ["daily", "weekly"].forEach((list) => {
+    (Array.isArray(t[list]) ? t[list] : []).forEach((i) => {
+      if (!i || typeof i.text !== "string" || !i.text.trim()) { return; }
+      const b = byId[i.box] && byId[i.box].list === list ? byId[i.box] : null;
+      out[list].push({ id: typeof i.id === "string" && i.id ? i.id : uid(), text: i.text.slice(0, 500), done: !!i.done,
+        box: b ? b.id : "", desc: str(i.desc, 2000) });
+    });
+  });
+  return out;
+}
+
+/* ------------------------------------------------------------ save + load */
+function setSaveLabel(text) { $("mp-save").textContent = text; }
+
+// Copy of state.data without "UI only" fields. Any key starting with "_" (like a to-do's "_open")
+// is screen state, not something to keep, so it's left out of the saved JSON.
+export function persistable() {
+  return JSON.parse(JSON.stringify(state.data, (k, v) => (k.charAt(0) === "_" ? undefined : v)));
+}
+
+let saveTimer = null;
+let warnedFull = false;
+
+// sync.js registers a function here so it hears about every successful save.
+// (A "hook" instead of an import, so store.js works fine with sync switched off.)
+let afterSave = null;
+export function onSaved(fn) { afterSave = fn; }
+
+// Call save() after ANY change to state.data. It waits 300 ms so a burst of changes
+// (like typing in a sticky note) is written once, not on every key press.
+export function save() {
+  setSaveLabel("Saving…");
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flush, 300);
+}
+
+// Writes right now. Also called when the app is hidden/closed, so nothing is lost on a phone.
+export function flush() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  try {
+    const doc = persistable();
+    doc.updated = Date.now();
+    localStorage.setItem(LS_DATA, JSON.stringify(doc));
+    state.savedAt = doc.updated;
+    setSaveLabel("Saved ✓");
+    warnedFull = false;
+    if (afterSave) { afterSave(); }   // tells sync.js "there's something new to upload"
+  } catch (e) {
+    // Usually "storage is full" (localStorage holds ~5 MB) or private browsing.
+    setSaveLabel("Not saved!");
+    if (!warnedFull) {
+      toast("Couldn't save (" + (e && e.name === "QuotaExceededError" ? "this device's storage for the app is full" : e.message) +
+        "). Download a backup from Settings.", "error");
+      warnedFull = true;
+    }
+  }
+}
+
+export function hasPendingSave() { return saveTimer !== null; }
+
+// Reads the saved data (or starts fresh) into state.data.
+export function load() {
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem(LS_DATA) || "null"); } catch (e) { raw = null; }
+  state.data = normalize(raw);
+  state.savedAt = raw && typeof raw.updated === "number" ? raw.updated : 0;
+  state.loaded = true;
+  return !!raw;   // false = first time using the app
+}
+
+// Puts data that came from somewhere else (the cloud) on this device.
+// Unlike flush(), it does NOT call the sync hook, because this data is
+// already in the cloud; uploading it straight back would be pointless.
+// `raw` is a saved document (it has an `updated` time from the device that made it).
+export function replaceData(raw) {
+  state.data = normalize(raw);
+  const doc = persistable();
+  doc.updated = raw && typeof raw.updated === "number" ? raw.updated : Date.now();
+  localStorage.setItem(LS_DATA, JSON.stringify(doc));
+  state.savedAt = doc.updated;
+}
+
+// The saved document exactly as it is in localStorage (what sync uploads).
+export function savedDoc() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LS_DATA) || "null");
+    if (raw) { return raw; }
+  } catch (e) { /* fall through */ }
+  const doc = persistable();
+  doc.updated = state.savedAt || Date.now();
+  return doc;
+}
+
+// Ask the browser not to clear our storage when the device runs low on space.
+// (Browsers may wipe "best effort" storage for sites you haven't visited in a while.
+// Installed PWAs usually get this automatically; asking doesn't hurt.)
+export function askPersistentStorage() {
+  if (navigator.storage && navigator.storage.persist) {
+    navigator.storage.persisted().then((yes) => { if (!yes) { navigator.storage.persist(); } }).catch(() => {});
+  }
+}

@@ -1635,3 +1635,11 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
   .mp-mind-bar .mp-btn { padding: 6px 10px; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .mp-thought.is-connecting { animation: none; } }
+
+/* ---------------------------------------------------------------- Google Calendar import (js/gcal.js) */
+.mp-gcal-row { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.mp-gcal-logo { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: #fff; border: 2px solid var(--pixel);
+  font: 800 13px/1 var(--font-body); color: #4285f4; }
+/* Google events are read-only: a small "G" tag in the corner tells them apart. */
+.mp-tl-event.is-google, .mp-tl-pill.is-google { border-left-style: double; }
+.mp-tl-event.is-google::after { content: "G"; position: absolute; right: 6px; top: 3px; font: 800 10px/1 var(--font-body); color: var(--muted); }

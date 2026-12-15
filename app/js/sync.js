@@ -61,6 +61,7 @@
        files = attachment ids already uploaded from here
    ===================================================================== */
 import { mindBusy } from "./mindmap.js";
+import { gcalForget } from "./gcal.js";
 import { $, toast } from "./utils.js";
 import { state, onSaved, replaceData, savedDoc, persistable, flush, hasPendingSave, load, DATA_VERSION, LS_DATA } from "./store.js";
 import { getFile, putFile, clearFiles } from "./files.js";
@@ -153,6 +154,7 @@ function freshMeta(userId) { return { user: userId, base: null, dirty: false, fi
 async function wipeLocal() {
   try { localStorage.removeItem(LS_DATA); localStorage.removeItem(LS_OTHER); } catch (e) { /* ignore */ }
   await clearFiles().catch(() => {});
+  gcalForget();  // Google Calendar events kept on this device go too
   load();        // state.data becomes a brand-new empty planner
   onRemote();    // redraw the (now empty) screens behind the login screen
 }

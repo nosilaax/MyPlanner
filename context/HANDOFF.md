@@ -3,11 +3,13 @@
 **Read this first when picking up the work.** It's the short "where are we right now" note.
 Rewrite it (don't append) at the end of every session. The lasting overview is `context\CONTEXT.md`; history is in `context\session-log.md`.
 
-Last updated: 2026-12-15 (batch 9: chibi + bigger home, Mind Map tab, day schedule, mini fix; held for one combined push)
+Last updated: 2026-12-15 (batch 9 live; batch 10 = Google Calendar import, on branch until Ali OKs)
 
 ## Where things stand
-- Live at https://nosilaax.github.io/MyPlanner/ up to batch 8 (f90f7a4 + docs f397b9e). **Batch 9 is on branch `claude/pixel-world` until Ali OKs it** (check `git log` to see if main has it).
-- Batch 9 (Ali: push it all together once ready): **Mind Map tab** (`js/mindmap.js`: floating head, main/side thought balloons with physics, connect lines; `state.data.mindmap`), **Today's Timeline is now a 12 AM–12 AM schedule** (30-min slots, click or drag to quick-add, "More details…" opens the full event pop-up), **mini you walks flush on the Welcome card's bottom edge**, plus: the yard is bigger and closer (house sized from the character so the door is ~82% of your height; grass line lower), the character is bigger (`--me` 6/5/4/3 by screen size), and the character is chibi (head drawn 1.5x by `headPainter` in avatar.js, short body). Inside door scales too. sw.js v15.
+- Live at https://nosilaax.github.io/MyPlanner/ up to batch 9 (7d27a70, sw v15; Ali's PC pulled). **Batch 10 (Google Calendar import, sw v16) is on branch `claude/pixel-world` until Ali OKs it.**
+- Batch 10: Settings › Connections › Google Calendar (`js/gcal.js`, read-only). Google Identity Services token pop-up (no secret, no Supabase setup); Client ID goes in `app\js\google-config.js` (public, Ali pastes it). Events from 1 month back to 6 months ahead, all visible calendars, cached on the device only (`myplanner.gcal`, cleared on sign-out), shown on Calendar + Today's timeline (read-only, click opens Google). Auto-updates on open / every 15 min while the 1-hour token lasts; then one tap on Update (Settings or the Calendar's "⟳ Google").
+- **Ali's Google setup** (steps sent in the thread): Google Cloud project, enable Calendar API, Google Auth Platform (External, Testing, test users ≤100), scope calendar.readonly, Web client with origins https://nosilaax.github.io + http://localhost:3000, paste Client ID. Testing mode = re-approve every 7 days.
+- Batch 9 (Ali: push it all together once ready): **Mind Map tab** (`js/mindmap.js`: floating head, main/side thought balloons with physics, connect lines; `state.data.mindmap`), **Today's Timeline is now a 12 AM–12 AM schedule** (30-min slots, click or drag to quick-add, "More details…" opens the full event pop-up), **mini you walks flush on the Welcome card's bottom edge**, plus: the yard is bigger and closer (house sized from the character so the door is ~82% of your height; grass line lower), the character is bigger (`--me` 6/5/4/3 by screen size), and the character is chibi (head drawn 1.5x by `headPainter` in avatar.js, short body). Inside door scales too. sw.js v15. (Live.)
 - What shipped on 2026-12-15, oldest first:
   - Login screen + Primary Pop default theme (87f4bda).
   - Batches 1–2: "containers" → "categories", bucket badges, board categories + Filters, calendar events, Today's Timeline (20335da).

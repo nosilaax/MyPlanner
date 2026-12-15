@@ -2,6 +2,8 @@
 
 Part of the MyPlanner context. Newest first.
 
+- **2026-12-15 · Google Calendar via Google's browser sign-in (token model), not Supabase Google login.** No client secret or server needed, and Ali's email/password accounts stay as they are. Trade-off: the token lasts ~1 hour and has no refresh, so after that it takes one tap to update (saved events still show). Google events stay on the device (not synced) because each device connects to Google itself; they're read-only and open in Google when clicked.
+
 - **2026-12-15 · Mind Map saves only where bubbles like to float (ax/ay from their parent), not their live physics positions.** Saving 60 times a second would flood sync. Moving a main thought takes its side thoughts along because theirs are relative. Side thoughts tie to a main thought; main thoughts tie to your head (no deeper levels yet; easy to add).
 - **2026-12-15 · Day schedule uses 30-minute slots and a 30-minute default** for a quick-added event (drag for longer). The box scrolls to an hour before now once a day, then keeps your scroll spot.
 

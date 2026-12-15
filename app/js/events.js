@@ -17,6 +17,7 @@ import { $, el, uid, colorRow, parseDay, todayKey, fmtDay, toast } from "./utils
 import { state, save, MAX_EVENTS } from "./store.js";
 import { catColor, fillCategorySelect, wireCategoryPicker } from "./cats.js";
 import { trapFocus } from "./editor.js";
+import { gcalEventsOnDay, openGcalEvent } from "./gcal.js";
 
 const ev = { id: null, color: "", initial: null, returnFocus: null, confirm: false, askedDiscard: false };
 
@@ -25,8 +26,9 @@ export function findEvent(id) { return state.data.events.find((e) => e.id === id
 
 // Events that happen on a day ("YYYY-MM-DD"), including ones that started earlier and run through it.
 // All-day ones first, then by start time, then A–Z.
+// Google Calendar events (read-only, external: true) are mixed in when connected (gcal.js).
 export function eventsOnDay(key) {
-  return state.data.events.filter((e) => e.start <= key && e.end >= key).sort((a, b) =>
+  return state.data.events.filter((e) => e.start <= key && e.end >= key).concat(gcalEventsOnDay(key)).sort((a, b) =>
     (a.allDay ? 0 : 1) - (b.allDay ? 0 : 1) || (a.time || "").localeCompare(b.time || "") || a.title.localeCompare(b.title));
 }
 
@@ -385,10 +387,11 @@ function eventPill(e, key, block) {
   const c = eventColor(e);
   if (c) { b.style.setProperty("--chip", c); }
   b.appendChild(el("span", "mp-tl-title", e.title));
-  const sub = [block ? eventTimeLabel(e, key) : "", e.location].filter(Boolean).join(" · ");
+  const sub = [block ? eventTimeLabel(e, key) : "", e.location, e.external ? "Google · " + e.calendar : ""].filter(Boolean).join(" · ");
+  if (e.external) { b.classList.add("is-google"); }
   if (sub) { b.appendChild(el("span", "mp-tl-sub", sub)); }
   b.title = e.title + " · " + eventTimeLabel(e, key) + (e.location ? " · " + e.location : "");
-  b.addEventListener("click", () => openEvent(e.id));
+  b.addEventListener("click", () => (e.external ? openGcalEvent(e) : openEvent(e.id)));
   return b;
 }
 

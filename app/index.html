@@ -436,6 +436,7 @@
             <button id="mp-cal-detail-off" class="mp-tab is-active" type="button" aria-pressed="true">Titles</button>
             <button id="mp-cal-detail-on" class="mp-tab" type="button" aria-pressed="false">More details</button>
           </div>
+          <button id="mp-cal-gcal" class="mp-btn mp-btn-sm" type="button" hidden>&#10227; Google</button>
           <button id="mp-cal-add-event" class="mp-btn mp-btn-sm mp-btn-primary" type="button">+ Event</button>
           <button id="mp-cal-prev" class="mp-btn mp-btn-sm" type="button" aria-label="Previous month">&#9664;</button>
           <button id="mp-cal-today" class="mp-btn mp-btn-sm" type="button">Today</button>
@@ -679,6 +680,17 @@
           <label class="mp-set-check mp-small"><input id="mp-set-homestart" class="mp-check" type="checkbox"> Start at my pixel home when I open the app</label>
           <label class="mp-set-check mp-small"><input id="mp-set-minime" class="mp-check" type="checkbox"> Show my mini character in the planner</label>
           <label class="mp-set-check mp-small"><input id="mp-set-sprites" class="mp-check" type="checkbox"> Show the wandering characters in character themes</label>
+        </div>
+        <!-- Connections: Google Calendar import, read-only (js/gcal.js) -->
+        <div class="mp-field" id="mp-gcal">
+          <span class="mp-field-label">Connections</span>
+          <div class="mp-gcal-row"><span class="mp-gcal-logo" aria-hidden="true">G</span> <b>Google Calendar</b></div>
+          <p id="mp-gcal-status" class="mp-small mp-muted mp-set-p"></p>
+          <div class="mp-pop-row">
+            <button id="mp-gcal-connect" class="mp-btn mp-btn-sm mp-btn-primary" type="button">Connect Google Calendar</button>
+            <button id="mp-gcal-update" class="mp-btn mp-btn-sm mp-btn-primary" type="button" hidden>&#10227; Update now</button>
+            <button id="mp-gcal-off" class="mp-btn mp-btn-sm" type="button" hidden>Disconnect</button>
+          </div>
         </div>
         <div class="mp-field" id="mp-sync">
           <span class="mp-field-label">Account &amp; sync (phone &#8644; computer)</span>

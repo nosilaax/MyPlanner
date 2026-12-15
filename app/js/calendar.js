@@ -25,6 +25,7 @@ import { isCardDone, bucketById, createCard, boardChanged } from "./board.js";
 import { openEditor } from "./editor.js";
 import { addNote, catById, focusNote } from "./notes.js";
 import { eventsOnDay, eventColor, eventTimeLabel, eventSpanLabel, openEvent } from "./events.js";
+import { openGcalEvent } from "./gcal.js";
 import { save } from "./store.js";
 
 const MAX_CHIPS = 3;   // per day cell, before "+2 more"
@@ -61,7 +62,7 @@ function chipColor(it) {
 }
 
 function openItem(it) {
-  if (it.kind === "event") { openEvent(it.event.id); return; }
+  if (it.kind === "event") { if (it.event.external) { openGcalEvent(it.event); } else { openEvent(it.event.id); } return; }
   if (it.kind === "card") { openEditor(it.card.id); return; }
   // Jump to Home, then highlight the note once the screen is showing.
   location.hash = "#home";

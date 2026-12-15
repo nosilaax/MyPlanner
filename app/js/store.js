@@ -38,6 +38,7 @@
                     files = [{ id, name, size, type, date }]  (the bytes are in IndexedDB)
      },
      events: [{ id, title, desc, start, end, allDay, time, endTime, location, cat, color, created, updated }]
+     mindmap: { nodes: [{ id, text, color, kind "main"|"side", parent "head"|main id, ax, ay }], links: [{ id, a, b }] }  (mindmap.js)
                     calendar events (events.js). start/end = "YYYY-MM-DD" (end >= start, so an
                     event can span days). time/endTime = "HH:MM" ("" when allDay). cat = category
                     name like cards. color = "#rrggbb" or "" (then the category's color is used).
@@ -107,7 +108,8 @@ export function emptyData() {
     categories: [], reminders: [],
     board: { buckets: starterBuckets(), cards: [] },
     events: [], calDetails: false,
-    avatar: null, homeStart: true, miniMe: true, themeSprites: true
+    avatar: null, homeStart: true, miniMe: true, themeSprites: true,
+    mindmap: { nodes: [], links: [] }
   };
 }
 
@@ -142,6 +144,7 @@ export function normalize(d) {
   out.homeStart = d.homeStart !== false;           // missing (older saves) = true
   out.miniMe = d.miniMe !== false;                 // the little you walking in the planner's header
   out.themeSprites = d.themeSprites !== false;     // character themes' wandering characters (roamers.js)
+  out.mindmap = normMind(d.mindmap);
   return out;
 }
 
@@ -200,6 +203,34 @@ function normBoard(b) {
     });
   });
   return { buckets, cards };
+}
+
+// The Mind Map (mindmap.js). Bubbles need text; side thoughts need a main thought that still
+// exists (else they're dropped); lines need both ends. Numbers are kept within the map.
+function normMind(m) {
+  m = m && typeof m === "object" ? m : {};
+  const nodes = [], byId = {};
+  const num = (v, lim) => (typeof v === "number" && isFinite(v) ? Math.max(-lim, Math.min(lim, Math.round(v))) : 0);
+  (Array.isArray(m.nodes) ? m.nodes : []).forEach((n) => {
+    if (!n || typeof n.id !== "string" || !n.id || byId[n.id] || nodes.length >= 200) { return; }
+    const text = str(n.text, 80).trim();
+    if (!text) { return; }
+    const node = { id: n.id, text, color: isHex(n.color) ? n.color.toLowerCase() : "", kind: n.kind === "side" ? "side" : "main",
+      parent: typeof n.parent === "string" ? n.parent : "head", ax: num(n.ax, 2000), ay: num(n.ay, 2000) };
+    if (node.kind === "main") { node.parent = "head"; }
+    if (!node.ax && !node.ay) { node.ax = 200; }
+    nodes.push(node); byId[node.id] = node;
+  });
+  const kept = nodes.filter((n) => n.kind === "main" || (byId[n.parent] && byId[n.parent].kind === "main"));
+  const ok = {}; kept.forEach((n) => { ok[n.id] = true; });
+  const seen = {};
+  const links = (Array.isArray(m.links) ? m.links : []).filter((k) => {
+    if (!k || !ok[k.a] || !ok[k.b] || k.a === k.b) { return false; }
+    const key = [k.a, k.b].sort().join("|");
+    if (seen[key]) { return false; }
+    seen[key] = true; return true;
+  }).slice(0, 400).map((k) => ({ id: typeof k.id === "string" && k.id ? k.id : uid(), a: k.a, b: k.b }));
+  return { nodes: kept, links };
 }
 
 // Calendar events. Anything broken is dropped; a missing end date = same day as the start.

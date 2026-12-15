@@ -28,8 +28,9 @@ import { wireSettings } from "./settings.js";
 import { initSync } from "./sync.js";
 import { initWorld, startWorld, goHome } from "./world.js";
 import { miniRect, miniOnView, miniLand, miniRefresh } from "./minime.js";
+import { renderMind, wireMind, hideMind } from "./mindmap.js";
 
-const VIEWS = ["home", "board", "calendar"];
+const VIEWS = ["home", "board", "calendar", "mind"];
 
 /* ------------------------------------------------------------ screens */
 function showView(view) {
@@ -48,7 +49,8 @@ function showView(view) {
   if (view === "home") { renderTodos(); renderNotes(); renderTimeline(); }
   if (view === "board") { renderBoard(); }
   if (view === "calendar") { renderCalendar(); }
-  document.title = "MyPlanner · " + view.charAt(0).toUpperCase() + view.slice(1);
+  if (view === "mind") { renderMind(); } else { hideMind(); }
+  document.title = "MyPlanner · " + (view === "mind" ? "Mind Map" : view.charAt(0).toUpperCase() + view.slice(1));
   miniOnView(view, miniFrom);
 }
 
@@ -87,6 +89,7 @@ function boot() {
   wireEditor();
   wireCalendar();
   wireEvents();
+  wireMind();
   wireSettings(() => { greet(); miniRefresh(); }, miniRefresh);
   // Your pixel world (character creator + home). afterWorld runs when you walk into the planner.
   initWorld(afterWorld);

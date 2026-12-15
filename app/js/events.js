@@ -105,12 +105,12 @@ export function openEvent(id, preset = {}) {
   $("mp-ev-save").textContent = e ? "Save" : "Add event";
   $("mp-ev-delete").hidden = !e;
   const day = preset.start && parseDay(preset.start) ? preset.start : todayKey();
-  $("mp-ev-title").value = e ? e.title : "";
+  $("mp-ev-title").value = e ? e.title : (preset.title || "");
   $("mp-ev-start").value = e ? e.start : day;
   $("mp-ev-end").value = e ? e.end : day;
   $("mp-ev-allday").checked = e ? e.allDay : !preset.time;
   $("mp-ev-time").value = e ? e.time : (preset.time || "");
-  $("mp-ev-endtime").value = e ? e.endTime : "";
+  $("mp-ev-endtime").value = e ? e.endTime : (preset.endTime || "");
   $("mp-ev-location").value = e ? e.location : "";
   fillCategorySelect($("mp-ev-cat"), e ? e.cat : "");
   $("mp-ev-cat-new").hidden = true;
@@ -187,14 +187,27 @@ function deleteEvent() {
 }
 
 /* ------------------------------------------------------------ Home: today's timeline */
-// Shows today's events on Home: all-day ones as a row of pills at the top, then a
-// vertical timeline of hours with each timed event placed at its time, and a red
-// "now" line. The hours shown stretch to fit (at least 8 AM – 8 PM).
+// Home's day schedule (Ali, 2026-12-15): the WHOLE day, 12 AM to 12 AM, in 30-minute slots,
+// inside a box that scrolls (it starts scrolled to about an hour before now).
+//   - All-day events sit as pills above the schedule.
+//   - Timed events are blocks placed at their time; ones that overlap sit side by side.
+//   - Click/tap an empty slot (or drag down across slots on a computer) → a quick-add box
+//     right there: type a title + Enter to add it, or "More details…" for the full pop-up.
+//   - The red line is "now".
+const TL_HOUR = 56;           // pixels per hour (so a 30-minute slot is 28 px)
+const TL_SLOT = 30;           // minutes per slot
+let tlScrolledFor = "";       // the day we last auto-scrolled for (so redraws don't jump around)
+let tlQuick = null;           // the open quick-add: { startMin, endMin } or null
+
 export function renderTimeline() {
   const host = $("mp-timeline");
   if (!host) { return; }
   const key = todayKey();
   const list = eventsOnDay(key);
+  const scroller = host.querySelector(".mp-tl-scroll");
+  const keepScroll = scroller ? scroller.scrollTop : null;
+  const typed = host.querySelector(".mp-tl-quick input");
+  const typedText = typed ? typed.value : "";
   host.textContent = "";
   $("mp-timeline-date").textContent = new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
 
@@ -214,25 +227,26 @@ export function renderTimeline() {
     allDay.forEach((e) => row.appendChild(eventPill(e, key)));
     host.appendChild(row);
   }
-  if (!list.length) {
-    host.appendChild(el("div", "mp-empty mp-empty-sm", "Nothing scheduled today. Hit “+ Event” to add something."));
-    return;
-  }
-  if (!timed.length) { return; }
+  if (!list.length) { host.appendChild(el("p", "mp-tl-tip mp-small mp-muted", "Nothing scheduled yet. Click a time below to add something.")); }
 
-  // Hours to show: 8 AM to 8 PM, stretched to fit the earliest/latest event.
-  let first = 8, last = 20;
-  timed.forEach((t) => { first = Math.min(first, Math.floor(t.startMin / 60)); last = Math.max(last, Math.ceil(t.endMin / 60)); });
-  last = Math.min(24, last);
-  const HOUR = 48;   // pixels per hour
+  // The scrolling box and the 24-hour grid inside it.
+  const scroll = el("div", "mp-tl-scroll");
   const grid = el("div", "mp-tl-grid");
-  grid.style.height = (last - first) * HOUR + "px";
-  for (let h = first; h < last; h++) {
+  grid.style.height = 24 * TL_HOUR + "px";
+  for (let h = 0; h < 24; h++) {
     const line = el("div", "mp-tl-hour");
-    line.style.top = (h - first) * HOUR + "px";
-    line.appendChild(el("span", "mp-tl-hour-label", fmtTime((h < 10 ? "0" : "") + h + ":00").replace(":00", "")));
+    line.style.top = h * TL_HOUR + "px";
+    line.appendChild(el("span", "mp-tl-hour-label", hourLabel(h)));
     grid.appendChild(line);
+    const half = el("div", "mp-tl-half");
+    half.style.top = (h * TL_HOUR + TL_HOUR / 2) + "px";
+    grid.appendChild(half);
   }
+  // The hover / drag highlight ("+ 2:30 PM").
+  const ghost = el("div", "mp-tl-ghost");
+  ghost.hidden = true;
+  grid.appendChild(ghost);
+
   // Events that overlap in time sit side by side (simple columns: each event takes the first free one).
   const cols = [];
   timed.sort((a, b) => a.startMin - b.startMin).forEach((t) => {
@@ -243,21 +257,123 @@ export function renderTimeline() {
   });
   timed.forEach((t) => {
     const b = eventPill(t.e, key, true);
-    b.style.top = ((t.startMin / 60) - first) * HOUR + "px";
-    b.style.height = Math.max(22, ((t.endMin - t.startMin) / 60) * HOUR - 3) + "px";
-    b.style.left = "calc(56px + (100% - 60px) * " + t.col + " / " + cols.length + ")";
-    b.style.width = "calc((100% - 60px) / " + cols.length + " - 4px)";
+    b.style.top = (t.startMin / 60) * TL_HOUR + "px";
+    b.style.height = Math.max(22, ((t.endMin - t.startMin) / 60) * TL_HOUR - 3) + "px";
+    if (t.endMin - t.startMin < 45) { b.classList.add("is-short"); }   // short ones show title + time on one line
+    b.style.left = "calc(64px + (100% - 68px) * " + t.col + " / " + cols.length + ")";
+    b.style.width = "calc((100% - 68px) / " + cols.length + " - 4px)";
     grid.appendChild(b);
   });
-  // The "now" line (only if now is within the hours shown).
+  // The "now" line.
   const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
-  if (nowMin >= first * 60 && nowMin <= last * 60) {
-    const line = el("div", "mp-tl-now");
-    line.style.top = ((nowMin / 60) - first) * HOUR + "px";
-    line.title = "Now";
-    grid.appendChild(line);
-  }
-  host.appendChild(grid);
+  const nowLine = el("div", "mp-tl-now");
+  nowLine.style.top = (nowMin / 60) * TL_HOUR + "px";
+  nowLine.title = "Now";
+  grid.appendChild(nowLine);
+
+  wireSlots(grid, ghost);
+  if (tlQuick) { grid.appendChild(quickBox(tlQuick, typedText)); }
+  scroll.appendChild(grid);
+  host.appendChild(scroll);
+
+  // Scroll: keep where you were; the first time today, start an hour before now.
+  if (keepScroll !== null && tlScrolledFor === key) { scroll.scrollTop = keepScroll; }
+  else { tlScrolledFor = key; requestAnimationFrame(() => { scroll.scrollTop = Math.max(0, (nowMin / 60 - 1) * TL_HOUR); }); }
+}
+
+// "12 AM", "1 AM", … "12 PM", … "11 PM"
+function hourLabel(h) { return fmtTime((h < 10 ? "0" : "") + h + ":00").replace(":00", ""); }
+// 870 → "14:30" (the format the event editor uses)
+function minToTime(m) { m = Math.max(0, Math.min(23 * 60 + 59, m)); return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); }
+
+// Clicking / dragging on the empty grid picks a time range for the quick-add box.
+function wireSlots(grid, ghost) {
+  let pick = null;   // { from } while the mouse button is down
+  const slotAt = (e) => {
+    const r = grid.getBoundingClientRect();
+    const m = Math.floor(((e.clientY - r.top) / TL_HOUR) * 60 / TL_SLOT) * TL_SLOT;
+    return Math.max(0, Math.min(24 * 60 - TL_SLOT, m));
+  };
+  const onEmpty = (e) => e.target === grid || e.target.classList.contains("mp-tl-hour") || e.target.classList.contains("mp-tl-half") || e.target.classList.contains("mp-tl-ghost");
+  const show = (a, b) => {
+    const s = Math.min(a, b), en = Math.max(a, b) + TL_SLOT;
+    ghost.hidden = false;
+    ghost.style.top = (s / 60) * TL_HOUR + "px";
+    ghost.style.height = ((en - s) / 60) * TL_HOUR + "px";
+    ghost.textContent = "+ " + fmtTime(minToTime(s)) + (en - s > TL_SLOT ? " – " + fmtTime(minToTime(en)) : "");
+  };
+  grid.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "touch") { return; }
+    if (pick) { show(pick.from, slotAt(e)); return; }
+    if (onEmpty(e) && !tlQuick) { show(slotAt(e), slotAt(e)); } else if (!pick) { ghost.hidden = true; }
+  });
+  grid.addEventListener("pointerleave", () => { if (!pick) { ghost.hidden = true; } });
+  grid.addEventListener("pointerdown", (e) => {
+    if (!onEmpty(e) || (e.button !== undefined && e.button !== 0)) { return; }
+    if (e.pointerType !== "touch") { e.preventDefault(); grid.setPointerCapture && grid.setPointerCapture(e.pointerId); }
+    pick = { from: slotAt(e), touch: e.pointerType === "touch", y: e.clientY };
+  });
+  grid.addEventListener("pointercancel", () => { pick = null; ghost.hidden = true; });   // e.g. you scrolled instead
+  grid.addEventListener("pointerup", (e) => {
+    if (!pick) { return; }
+    const p = pick; pick = null;
+    if (p.touch && Math.abs(e.clientY - p.y) > 8) { return; }   // a scroll, not a tap
+    const to = p.touch ? p.from : slotAt(e);
+    tlQuick = { startMin: Math.min(p.from, to), endMin: Math.max(p.from, to) + TL_SLOT };
+    renderTimeline();
+    const input = $("mp-timeline").querySelector(".mp-tl-quick input");
+    if (input) { input.focus({ preventScroll: true }); }
+  });
+}
+
+// The quick-add box, placed at the picked time.
+function quickBox(q, text) {
+  const box = el("div", "mp-tl-quick");
+  box.style.top = (q.startMin / 60) * TL_HOUR + "px";
+  box.appendChild(el("div", "mp-tl-quick-when", fmtTime(minToTime(q.startMin)) + " – " + fmtTime(minToTime(q.endMin === 24 * 60 ? 24 * 60 - 1 : q.endMin))));
+  const input = el("input", "mp-input");
+  input.placeholder = "Add a title…";
+  input.maxLength = 80;
+  input.value = text || "";
+  input.setAttribute("aria-label", "New event title");
+  const row = el("div", "mp-tl-quick-row");
+  const add = el("button", "mp-btn mp-btn-primary mp-btn-sm", "Add");
+  add.type = "button";
+  const more = el("button", "mp-btn mp-btn-sm", "More details…");
+  more.type = "button";
+  const x = el("button", "mp-btn mp-btn-ghost mp-btn-sm", "✕");
+  x.type = "button";
+  x.setAttribute("aria-label", "Cancel");
+  row.append(add, more, x);
+  box.append(input, row);
+
+  const close = () => { tlQuick = null; renderTimeline(); };
+  const quickAdd = () => {
+    const title = input.value.trim();
+    if (!title) { input.focus(); input.classList.add("is-invalid"); return; }
+    if (state.data.events.length >= MAX_EVENTS) { toast("You have the most events allowed (" + MAX_EVENTS + ").", "error"); return; }
+    const now = Date.now(), day = todayKey();
+    state.data.events.push({ id: "e_" + uid(), created: now, updated: now, title, desc: "", start: day, end: day, allDay: false,
+      time: minToTime(q.startMin), endTime: minToTime(q.endMin === 24 * 60 ? 24 * 60 - 1 : q.endMin), location: "", cat: "", color: "" });
+    tlQuick = null;
+    toast("Added “" + title + "” ✓");
+    eventsChanged();
+  };
+  add.addEventListener("click", quickAdd);
+  more.addEventListener("click", () => {
+    const title = input.value.trim();
+    tlQuick = null;
+    renderTimeline();
+    openEvent(null, { start: todayKey(), time: minToTime(q.startMin), endTime: minToTime(q.endMin === 24 * 60 ? 24 * 60 - 1 : q.endMin), title });
+  });
+  x.addEventListener("click", close);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); quickAdd(); }
+    if (e.key === "Escape") { e.preventDefault(); close(); }
+  });
+  // Stop clicks inside the box from starting a new pick on the grid underneath.
+  box.addEventListener("pointerdown", (e) => e.stopPropagation());
+  return box;
 }
 
 function toMin(t) { const [h, m] = (t || "00:00").split(":").map(Number); return h * 60 + m; }

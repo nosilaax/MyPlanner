@@ -1173,13 +1173,30 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
 .mp-tl-pill:focus-visible, .mp-tl-event:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
 .mp-tl-title { font-weight: 700; font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mp-tl-sub { font-size: 11px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The hour grid: one line per hour, events placed on top at their time */
-.mp-tl-grid { position: relative; margin: 6px 0 4px; }
-.mp-tl-hour { position: absolute; left: 0; right: 0; border-top: 2px dotted var(--border); }
-.mp-tl-hour-label { position: absolute; left: 0; top: -9px; width: 48px; font-size: 11px; font-weight: 700; color: var(--muted); background: var(--surface); }
-.mp-tl-event { position: absolute; overflow: hidden; justify-content: flex-start; }
+/* The day schedule: 12 AM – 12 AM in a box that scrolls. One solid line per hour, a faint one
+   at each half hour; events are placed on top at their time (js/events.js › renderTimeline). */
+.mp-tl-tip { margin: 0 0 8px; }
+.mp-tl-scroll { position: relative; max-height: 460px; overflow-y: auto; overscroll-behavior: contain; margin: 4px -6px 0 0; padding: 10px 6px 10px 0;
+  border-top: 2px solid var(--border); border-bottom: 2px solid var(--border); scrollbar-width: thin; }
+.mp-tl-grid { position: relative; cursor: cell; touch-action: pan-y; }
+.mp-tl-hour { position: absolute; left: 60px; right: 0; border-top: 2px solid color-mix(in srgb, var(--border) 80%, transparent); }
+.mp-tl-half { position: absolute; left: 60px; right: 0; border-top: 1px dashed color-mix(in srgb, var(--border) 60%, transparent); pointer-events: none; }
+.mp-tl-hour-label { position: absolute; left: -60px; top: -9px; width: 54px; text-align: right; font-size: 11px; font-weight: 700; color: var(--muted); pointer-events: none; }
+.mp-tl-event { position: absolute; overflow: hidden; justify-content: flex-start; z-index: 1; }
+.mp-tl-event.is-short { flex-direction: row; align-items: center; gap: 8px; padding-top: 2px; padding-bottom: 2px; }
+.mp-tl-event.is-short .mp-tl-title { flex: none; max-width: 60%; }
+/* Hover / drag highlight: "+ 2:30 PM" */
+.mp-tl-ghost { position: absolute; left: 64px; right: 4px; border-radius: 8px; border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent);
+  font-size: 12px; font-weight: 700; color: var(--accent); padding: 4px 8px; pointer-events: none; overflow: hidden; white-space: nowrap; }
+.mp-tl-ghost[hidden] { display: none; }
+/* The quick-add box at the picked time */
+.mp-tl-quick { position: absolute; left: 64px; right: 4px; z-index: 3; display: grid; gap: 8px; padding: 10px; cursor: default;
+  background: var(--surface); border: 2px solid var(--accent); border-radius: 12px; box-shadow: 4px 4px 0 var(--pixel); }
+.mp-tl-quick-when { font-size: 12px; font-weight: 800; color: var(--accent); }
+.mp-tl-quick .mp-input { flex: none; }
+.mp-tl-quick-row { display: flex; flex-wrap: wrap; gap: 8px; }
 /* "Now": a red line with a pixel dot at the start */
-.mp-tl-now { position: absolute; left: 50px; right: 0; height: 0; border-top: 3px solid #d62839; z-index: 2; pointer-events: none; }
+.mp-tl-now { position: absolute; left: 60px; right: 0; height: 0; border-top: 3px solid #d62839; z-index: 2; pointer-events: none; }
 .mp-tl-now::before { content: ""; position: absolute; left: -5px; top: -7px; width: 10px; height: 10px; background: #d62839; box-shadow: 1px 1px 0 var(--pixel); }
 
 /* =====================================================================
@@ -1428,7 +1445,10 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
    ===================================================================== */
 .mp-mini-lane { position: absolute; pointer-events: none; z-index: 2; }
 .mp-mini-lane[hidden] { display: none; }
-.mp-mini-lane.is-hero { right: 18px; bottom: 16px; height: 72px; }
+/* Home: walks right ON the Welcome card's bottom edge (Ali, 2026-12-15). The art has one empty row
+   under the shoes (1/34 of its height), so the character is nudged down by that much to stand flush. */
+.mp-mini-lane.is-hero { right: 18px; bottom: 0; height: 72px; }
+.mp-mini-lane.is-hero .mp-mini { bottom: calc(-62px / 34); }
 /* The bar is the header's ::after stripe (bottom: -9px, 4px tall), so its top is 5px below the header. */
 .mp-mini-lane.is-bar { left: 0; right: 0; bottom: -5px; height: 50px; }
 .mp-mini { position: absolute; bottom: 0; left: 0; width: 44px; height: 62px; pointer-events: auto; cursor: pointer;
@@ -1549,3 +1569,69 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
 @media (max-width: 700px) { .mp-roamers { bottom: calc(64px + env(safe-area-inset-bottom)); height: 110px; } .mp-roamer { width: 28px; height: 40px; }
   .mp-lantern { display: none; } .mp-emblem { display: none; } }
 @media (prefers-reduced-motion: reduce) { .mp-roamers { display: none; } .mp-lantern, .mp-emblem, .mp-emblem span { animation: none; } }
+
+/* =====================================================================
+   MIND MAP (js/mindmap.js): your floating head with thought balloons.
+   The "world" div holds everything and is moved/zoomed as one piece;
+   bubbles are placed inside it by JS (transform: translate).
+   ===================================================================== */
+.mp-mind-card { padding-bottom: 14px; }
+.mp-mind-stage { position: relative; height: max(460px, calc(100vh - 230px)); overflow: hidden; border-radius: calc(var(--radius) - 6px);
+  border: 2px dashed var(--border); touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
+  background:
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--accent-soft) 70%, transparent) 0, transparent 55%),
+    radial-gradient(circle, color-mix(in srgb, var(--border) 55%, transparent) 1.5px, transparent 1.6px) 0 0 / 26px 26px,
+    var(--surface-2); }
+.mp-mind-stage.is-panning { cursor: grabbing; }
+/* (0,0) of the world = the middle of the stage = your head */
+.mp-mind-world { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-origin: 0 0; }
+.mp-mind-lines { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.mp-mind-link { fill: none; stroke: var(--accent-3); stroke-width: 2.5; stroke-dasharray: 7 6; stroke-linecap: round; opacity: .8; }
+
+/* Your head: big, crisp pixels, with a soft shadow; JS bobs it up and down. */
+.mp-mind-head { position: absolute; left: 0; top: 0; width: 150px; height: 132px; pointer-events: auto; cursor: grab;
+  filter: drop-shadow(0 10px 0 rgba(0, 0, 0, .10)); }
+.mp-mind-head .mp-avatar { width: 100%; height: 100%; display: block; overflow: hidden; }   /* hidden = only the head shows, not the body */
+
+/* A thought bubble = a balloon: rounded, outlined, with a little knot under it where the string ties on. */
+.mp-thought { position: absolute; left: 0; top: 0; width: max-content; max-width: 220px; padding: 12px 18px; border-radius: 999px; cursor: grab;
+  background: var(--b); color: var(--b-ink); border: 3px solid var(--pixel); font: 700 15px/1.25 var(--font-body);
+  text-align: center; white-space: normal; overflow-wrap: anywhere; touch-action: none; will-change: transform;
+  box-shadow: inset -6px -6px 0 rgba(0, 0, 0, .12), inset 5px 5px 0 rgba(255, 255, 255, .35), 4px 4px 0 var(--pixel); }
+.mp-thought::after { content: ""; position: absolute; left: calc(50% - 6px); top: 100%; width: 12px; height: 7px; background: var(--b);
+  border: 3px solid var(--pixel); border-top: 0; clip-path: polygon(20% 0, 80% 0, 100% 100%, 0 100%); }
+.mp-thought.is-side { max-width: 170px; padding: 7px 12px; font-size: 12.5px; border-width: 2px; box-shadow: inset -4px -4px 0 rgba(0, 0, 0, .1), inset 3px 3px 0 rgba(255, 255, 255, .35), 3px 3px 0 var(--pixel); }
+.mp-thought.is-side::after { left: calc(50% - 4px); width: 8px; height: 5px; border-width: 2px; }
+.mp-thought:active, .mp-mind-stage.is-dragging .mp-thought:focus { cursor: grabbing; }
+.mp-thought.is-selected { outline: 3px dashed var(--accent); outline-offset: 4px; }
+.mp-thought.is-connecting { outline: 3px solid var(--accent-3); outline-offset: 4px; animation: mp-wiggle .5s steps(2) infinite; }
+.mp-thought:focus-visible { outline: 3px dashed var(--accent-3); outline-offset: 4px; }
+
+.mp-mind-empty { position: absolute; left: 50%; top: calc(50% + 90px); transform: translateX(-50%); width: min(320px, 86%); margin: 0;
+  text-align: center; font-size: 14px; color: var(--muted); pointer-events: none; }
+.mp-mind-empty[hidden] { display: none; }
+.mp-mind-hint { position: absolute; left: 0; right: 0; top: 8px; margin: 0; text-align: center; pointer-events: none; }
+
+/* The bar along the bottom when a bubble is selected */
+.mp-mind-bar { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 10px 12px; background: var(--surface); border: 2px solid var(--border); border-radius: 16px; box-shadow: 4px 4px 0 var(--pixel); cursor: default; }
+.mp-mind-bar[hidden] { display: none; }
+.mp-mind-bar-text { flex: 1 1 160px; min-width: 0; font-weight: 700; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Add / edit pop-up */
+.mp-mind-pop { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 16px; background: rgba(10, 12, 30, .35); }
+.mp-mind-pop[hidden] { display: none; }
+.mp-mind-pop-box { width: min(420px, 100%); margin: 0; display: grid; gap: 14px; }
+.mp-mind-pop-box .mp-input { flex: none; font-size: 16px; }
+.mp-mind-colors { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mp-mind-colors .mp-swatch { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--pixel); }
+.mp-mind-same { font-size: 12px; padding: 5px 10px; }
+.mp-mind-same[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 1px; }
+.mp-mind-pop-actions { display: flex; justify-content: flex-end; gap: 10px; }
+
+@media (max-width: 700px) {
+  .mp-mind-stage { height: calc(100vh - 250px); min-height: 380px; }
+  .mp-mind-hint { display: none; }
+  .mp-mind-bar .mp-btn { padding: 6px 10px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .mp-thought.is-connecting { animation: none; } }

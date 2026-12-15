@@ -2,6 +2,9 @@
 
 Part of the MyPlanner context. Newest first.
 
+- **2026-12-15 · Mind Map saves only where bubbles like to float (ax/ay from their parent), not their live physics positions.** Saving 60 times a second would flood sync. Moving a main thought takes its side thoughts along because theirs are relative. Side thoughts tie to a main thought; main thoughts tie to your head (no deeper levels yet; easy to add).
+- **2026-12-15 · Day schedule uses 30-minute slots and a 30-minute default** for a quick-added event (drag for longer). The box scrolls to an hour before now once a day, then keeps your scroll spot.
+
 - **2026-12-15 · Chibi head = the old head drawn 1.5x bigger, not a redraw.** Every hair, face and hat option keeps working; edges are rounded to whole pixels so it stays crisp. The body was redrawn short. The house is sized from the character (Ali: the door should be only a bit smaller than you).
 
 - **2026-12-15 · Moving a category to the other tab merges by name.** If This Week already has "Groceries" (or the same card's category) and you move Today's "Groceries" there, the to-dos join the existing one instead of making a second. Otherwise the category itself moves. (Claude's call, easy to change.)

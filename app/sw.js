@@ -15,7 +15,7 @@
    js/config.js (the Supabase URL + publishable key) is published with the
    site since v4, so it IS in APP_FILES; the login screen needs it offline too.
    ===================================================================== */
-const CACHE_VERSION = "v14";
+const CACHE_VERSION = "v15";
 const CACHE = "myplanner-" + CACHE_VERSION;
 
 // Every file the app needs to run offline.
@@ -26,6 +26,7 @@ const APP_FILES = [
   "./css/style.css",
   "./css/font-ps2p.css",
   "./js/main.js",
+  "./js/mindmap.js",
   "./js/utils.js",
   "./js/store.js",
   "./js/files.js",

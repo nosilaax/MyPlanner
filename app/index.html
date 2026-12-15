@@ -73,6 +73,10 @@
         <rect x="0" y="1" width="7" height="2"/><rect x="0" y="3" width="1" height="4"/><rect x="6" y="3" width="1" height="4"/>
         <rect x="0" y="6" width="7" height="1"/><rect x="2" y="4" width="1" height="1"/><rect x="4" y="4" width="1" height="1"/>
       </symbol>
+      <symbol id="px-mind" viewBox="0 0 7 7" shape-rendering="crispEdges">
+        <rect x="1" y="0" width="5" height="1"/><rect x="0" y="1" width="7" height="3"/><rect x="1" y="4" width="5" height="1"/>
+        <rect x="1" y="5" width="1" height="1"/><rect x="0" y="6" width="1" height="1"/>
+      </symbol>
       <symbol id="px-gear" viewBox="0 0 7 7" shape-rendering="crispEdges">
         <rect x="3" y="0" width="1" height="1"/><rect x="0" y="3" width="1" height="1"/><rect x="6" y="3" width="1" height="1"/><rect x="3" y="6" width="1" height="1"/>
         <rect x="1" y="1" width="5" height="1"/><rect x="1" y="5" width="5" height="1"/><rect x="1" y="2" width="1" height="3"/><rect x="5" y="2" width="1" height="3"/>
@@ -276,6 +280,7 @@
       <a class="mp-nav-btn is-active" href="#home" data-nav="home" aria-current="page"><svg class="mp-icon"><use href="#px-home"/></svg><span>Home</span></a>
       <a class="mp-nav-btn" href="#board" data-nav="board"><svg class="mp-icon"><use href="#px-board"/></svg><span>Board</span></a>
       <a class="mp-nav-btn" href="#calendar" data-nav="calendar"><svg class="mp-icon"><use href="#px-cal"/></svg><span>Calendar</span></a>
+      <a class="mp-nav-btn" href="#mind" data-nav="mind"><svg class="mp-icon"><use href="#px-mind"/></svg><span>Mind Map</span></a>
     </nav>
     <div class="mp-header-actions">
       <span id="mp-save" class="mp-save" aria-live="polite"></span>
@@ -452,6 +457,42 @@
     </section>
   </main>
 
+  <!-- ===================================================== MIND MAP screen: your floating head + thought balloons (js/mindmap.js) -->
+  <main id="mp-view-mind" class="mp-view" data-view="mind" hidden>
+    <section class="mp-card mp-mind-card">
+      <div class="mp-section-head">
+        <h2 class="mp-h2"><svg class="mp-icon"><use href="#px-mind"/></svg> Mind Map</h2>
+        <div class="mp-head-actions">
+          <button type="button" class="mp-btn mp-btn-ghost" id="mp-mind-center" title="Move the map back to the middle">⌖ Center</button>
+          <button type="button" class="mp-btn mp-btn-primary" id="mp-mind-add">+ Main thought</button>
+        </div>
+      </div>
+      <!-- The stage: drag bubbles, or drag the empty space to move the whole map. -->
+      <div id="mp-mind-stage" class="mp-mind-stage">
+        <div id="mp-mind-world" class="mp-mind-world">
+          <svg id="mp-mind-lines" class="mp-mind-lines" aria-hidden="true"></svg>
+          <div id="mp-mind-head" class="mp-mind-head" role="img" aria-label="Your character's head"></div>
+        </div>
+        <p id="mp-mind-empty" class="mp-mind-empty">What's on your mind? Tap <b>+ Main thought</b> to add your first bubble.</p>
+        <div id="mp-mind-bar" class="mp-mind-bar" hidden></div>
+        <p class="mp-mind-hint mp-muted mp-small">Drag bubbles around · tap one for more · drag the background to move the map</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mind Map: add / edit a thought -->
+  <div id="mp-mind-pop" class="mp-mind-pop" hidden>
+    <div class="mp-mind-pop-box mp-card" role="dialog" aria-modal="true" aria-labelledby="mp-mind-pop-title">
+      <h3 id="mp-mind-pop-title" class="mp-h2">New main thought</h3>
+      <input id="mp-mind-text" class="mp-input" maxlength="80" autocomplete="off" aria-label="Thought">
+      <div id="mp-mind-colors" class="mp-swatches mp-mind-colors" role="group" aria-label="Color"></div>
+      <div class="mp-mind-pop-actions">
+        <button type="button" class="mp-btn mp-btn-ghost" id="mp-mind-pop-cancel">Cancel</button>
+        <button type="button" class="mp-btn mp-btn-primary" id="mp-mind-pop-save">Save</button>
+      </div>
+    </div>
+  </div>
+
   <footer class="mp-footer mp-muted mp-small">
     Everything is saved on this device. Use Settings &rsaquo; Download a backup now and then.
   </footer>
@@ -461,6 +502,7 @@
     <a class="mp-tabbar-btn is-active" href="#home" data-nav="home"><svg class="mp-icon"><use href="#px-home"/></svg><span>Home</span></a>
     <a class="mp-tabbar-btn" href="#board" data-nav="board"><svg class="mp-icon"><use href="#px-board"/></svg><span>Board</span></a>
     <a class="mp-tabbar-btn" href="#calendar" data-nav="calendar"><svg class="mp-icon"><use href="#px-cal"/></svg><span>Calendar</span></a>
+    <a class="mp-tabbar-btn" href="#mind" data-nav="mind"><svg class="mp-icon"><use href="#px-mind"/></svg><span>Mind Map</span></a>
   </nav>
 
   <!-- ===================================================== card editor (pop-up for editing or creating a card) -->

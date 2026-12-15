@@ -60,6 +60,7 @@
        dirty = true when there are changes here not uploaded yet
        files = attachment ids already uploaded from here
    ===================================================================== */
+import { mindBusy } from "./mindmap.js";
 import { $, toast } from "./utils.js";
 import { state, onSaved, replaceData, savedDoc, persistable, flush, hasPendingSave, load, DATA_VERSION, LS_DATA } from "./store.js";
 import { getFile, putFile, clearFiles } from "./files.js";
@@ -170,6 +171,7 @@ function isEmpty(d) {
 function userIsEditing() {
   const ed = $("mp-modal");
   if (ed && !ed.hidden) { return true; }
+  if (mindBusy()) { return true; }   // holding a Mind Map bubble, or typing a thought
   const a = document.activeElement;
   // (Typing in Settings or on the login screen doesn't count: those aren't your planner.)
   if (!a || a.closest("#mp-settings") || a.closest("#mp-login")) { return false; }

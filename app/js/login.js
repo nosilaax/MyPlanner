@@ -106,11 +106,13 @@ function onAuthChange(next, message) {
       pane("win");
       $("mp-buddy").classList.add("is-happy");
       confetti();
-      setTimeout(() => { hide(true); onEnter(); }, 1100);
+      // (mode "up" = they just made a NEW account: main.js shows the character creator for those.)
+      const isNew = mode === "up";
+      setTimeout(() => { hide(true); onEnter(isNew); }, 1100);
     } else {
       // Already signed in from last time: straight in.
       hide(false);
-      onEnter();
+      onEnter(false);
     }
     userWasTyping = false;
     $("mp-login-pass").value = "";

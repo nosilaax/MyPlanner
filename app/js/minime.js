@@ -1,10 +1,13 @@
 /* =====================================================================
    minime.js — the little you that lives in the planner.
 
-   On Home it strolls back and forth along the bottom of the "Welcome, Ali"
-   card, stopping now and then to emote (♥ ♪ ★ …). On Board and Calendar it
-   walks along the top edge of that screen's main card. When you switch tabs it
-   JUMPS over to the new screen (an arc from where it was to where it lands).
+   On Home it strolls back and forth inside the "Welcome, Ali" card, in the
+   empty space between the end of the words/stat chips and the card's right
+   edge, stopping now and then to emote (♥ ♪ ★ …). On Board and Calendar it
+   walks on top of the colored bar under the header (taps go through it, so
+   it never blocks the header's buttons). On Home too when the card has no empty space (phones).
+   Nothing is resized or moved to make room for it. When you switch tabs it
+   JUMPS over (an arc), landing above the tab you picked.
    Tap it and it hops and sends you a heart.
 
    main.js calls:
@@ -49,29 +52,71 @@ function dress() {
   mini.setAttribute("aria-label", "Your character" + (state.data.name ? ", " + state.data.name : ""));
 }
 
-// The strip to walk in, for each screen. It's made the first time, inside that screen's card.
-function laneFor(v) {
-  const id = "mp-mini-lane-" + v;
+/* ------------------------------------------------------------ the two places it can walk
+   "hero" lane: inside the Welcome card, from just right of the words/chips to the right edge.
+   "bar" lane: on top of the colored bar under the header (all screens). */
+const MIN_ROOM = 90;   // the hero lane needs at least this much empty width, else the bar is used
+
+function makeLane(id, cls, host, first) {
   let l = $(id);
   if (l) { return l; }
-  const host = v === "home" ? document.querySelector("#mp-view-home .mp-hero")
-    : v === "board" ? document.querySelector("#mp-view-board .mp-board-card")
-    : document.querySelector("#mp-view-calendar .mp-cal-card");
-  if (!host) { return null; }
-  l = el("div", "mp-mini-lane " + (v === "home" ? "is-inside" : "is-ledge"));
+  l = el("div", "mp-mini-lane " + cls);
   l.id = id;
   l.setAttribute("aria-hidden", "true");
-  host.append(l);
+  if (first) { host.prepend(l); } else { host.append(l); }
   return l;
 }
 
-// Turns the lanes on/off (they add a little room to the cards, see style.css).
+// How far right the Welcome card's words and chips reach (px from the card's left edge).
+// The greeting and the "Good morning…" line are full-width blocks, so we measure their TEXT.
+function heroContentRight(hero) {
+  const box = hero.getBoundingClientRect();
+  let right = 0;
+  const range = document.createRange();
+  ["mp-greeting-text", "mp-subline"].forEach((id) => {
+    const n = $(id);
+    if (!n) { return; }
+    range.selectNodeContents(n);
+    right = Math.max(right, range.getBoundingClientRect().right - box.left);
+  });
+  hero.querySelectorAll(".mp-stat").forEach((chip) => { right = Math.max(right, chip.getBoundingClientRect().right - box.left); });
+  return right;
+}
+
+// Sets the hero lane's left edge. Returns false when there's not enough empty room.
+function fitHeroLane(l) {
+  const hero = l.parentElement;
+  const left = Math.ceil(heroContentRight(hero)) + 20;
+  const room = hero.clientWidth - 18 - left;
+  l.style.left = left + "px";
+  return room >= MIN_ROOM;
+}
+
+// Which lane screen `v` uses.
+function laneFor(v) {
+  if (v === "home") {
+    const hero = document.querySelector("#mp-view-home .mp-hero");
+    if (hero) {
+      const l = makeLane("mp-mini-lane-hero", "is-hero", hero, false);
+      if (fitHeroLane(l)) { return l; }
+    }
+  }
+  const header = document.querySelector(".mp-header");
+  return header ? makeLane("mp-mini-lane-bar", "is-bar", header, true) : null;
+}
+
 function showLanes(on) {
   document.querySelectorAll(".mp-mini-lane").forEach((l) => { l.hidden = !on; });
-  ["#mp-view-home .mp-hero", "#mp-view-board .mp-board-card", "#mp-view-calendar .mp-cal-card"].forEach((q) => {
-    const h = document.querySelector(q);
-    if (h) { h.classList.toggle("has-mini", on); }
-  });
+}
+
+// Where to land on the bar: in the empty stretch of header right next to the tab you just picked
+// (left of the tabs for Home/Board, right of them for Calendar), so it doesn't hide behind a button.
+function barLanding(v) {
+  const nav = $("mp-nav"), btn = document.querySelector('.mp-nav-btn[data-nav="' + v + '"]');
+  if (!nav || !btn || nav.offsetParent === null || !lane) { return null; }
+  const n = nav.getBoundingClientRect(), l = lane.getBoundingClientRect();
+  const w = mini.offsetWidth;
+  return v === "calendar" ? n.right - l.left + 24 : n.left - l.left - w - 24;
 }
 
 /* ------------------------------------------------------------ strolling */
@@ -159,9 +204,10 @@ export function miniOnView(v, from) {
   freeze();
   lane = next;
   lane.append(mini);
-  // Land somewhere near the left third, so it's easy to spot.
+  // Land above the tab you picked (on the bar), or somewhere near the left of the lane.
   const room = Math.max(0, laneWidth() - mini.offsetWidth);
-  setX(Math.min(room, room * (.15 + Math.random() * .25)), 0);
+  const spot = lane.classList.contains("is-bar") ? barLanding(v) : null;
+  setX(Math.max(0, Math.min(room, spot !== null ? spot : room * (.1 + Math.random() * .3))), 0);
   if (from) { jumpFrom(from); }
   timer = setTimeout(decide, 1500);
 }
@@ -190,6 +236,13 @@ export function miniLand() {
 
 // Redraws after a change to the character or the setting.
 export function miniRefresh() { miniOnView(view, null); }
+
+// The window changed size (or a phone turned): the hero's empty space changed, so re-place it.
+let resizeTimer = 0;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { if (mini && mini.isConnected) { miniOnView(view, null); } }, 250);
+});
 
 // Pause when the app is in the background (no point walking nobody's watching).
 document.addEventListener("visibilitychange", () => {

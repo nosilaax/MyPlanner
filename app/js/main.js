@@ -87,7 +87,7 @@ function boot() {
   wireEditor();
   wireCalendar();
   wireEvents();
-  wireSettings(() => greet(), miniRefresh);
+  wireSettings(() => { greet(); miniRefresh(); }, miniRefresh);
   // Your pixel world (character creator + home). afterWorld runs when you walk into the planner.
   initWorld(afterWorld);
   $("mp-home-btn").addEventListener("click", goHome);
@@ -113,7 +113,7 @@ function boot() {
   askPersistentStorage();
 
   // The login screen goes up first (it starts on "LOADING…"). enterPlanner runs once you're in.
-  initLogin(() => enterPlanner(returning));
+  initLogin((isNew) => enterPlanner(returning, isNew));
 
   // Cloud sync + sign-in (Supabase). It checks whether you're already signed in and tells
   // the login screen. When another device's changes arrive, everything is redrawn.
@@ -127,7 +127,7 @@ function boot() {
 const LS_THEME_INTRO = "myplanner.themeIntro";   // "1" once this device has switched to Primary Pop
 let welcomed = false;
 
-function enterPlanner(returning) {
+function enterPlanner(returning, isNew) {
   // One time per device: switch to the new default theme, Primary Pop (added 2026-12-15).
   // After that, whatever you pick in the Theme menu sticks.
   let introDone = true;
@@ -143,9 +143,9 @@ function enterPlanner(returning) {
   renderAll();
   firstVisit = !returning && !welcomed;
   welcomed = true;
-  // Next: your pixel world (the character creator the first time, then your home), unless
+  // Next: your pixel world (the character creator for a brand-new account, then your home), unless
   // you turned "Start at my pixel home" off. It calls afterWorld when you head into the planner.
-  startWorld();
+  startWorld(isNew);
 }
 
 let firstVisit = false;

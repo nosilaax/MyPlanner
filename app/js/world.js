@@ -93,19 +93,26 @@ function closeWorld(animate) {
 /* ------------------------------------------------------------ start / leave */
 
 // main.js calls this every time you get past the login screen.
-//   No character yet  → the creator (after checking the cloud: on a new phone it may be there).
-//   "Start at my pixel home" on → the yard.   Off → straight to the planner.
-export async function startWorld() {
+//   isNew = this account was JUST created on the login screen (NEW PLAYER).
+//   New account with no character → the creator.
+//   Existing account with no character (made before characters existed) → no creator: it
+//     quietly gets the starter character, which you can change in Settings › Edit my character.
+//   Then: "Start at my pixel home" on → the yard.   Off → straight to the planner.
+export async function startWorld(isNew) {
   const token = ++openToken;
-  if (state.data.avatar && !state.data.homeStart) { onLeave(false); return; }
   if (!state.data.avatar) {
-    // Plain sky for a moment while this device hears from the cloud (5 s at most).
-    openOverlay();
-    setScene("wait");
+    // First check the cloud (5 s at most): on a new phone your character may already be there.
+    if (isNew || state.data.homeStart) { openOverlay(); setScene("wait"); }
     await afterSync(5000);
     if (token !== openToken) { return; }   // signed out (or something else opened) meanwhile
   }
-  if (!state.data.avatar) { openMaker("first"); return; }
+  if (!state.data.avatar) {
+    if (isNew) { openMaker("first"); return; }
+    state.data.avatar = defaultAvatar();
+    save();
+    document.dispatchEvent(new CustomEvent("mp:avatar"));
+  }
+  if (!state.data.homeStart) { closeWorld(false); onLeave(false); return; }
   goHome();
 }
 

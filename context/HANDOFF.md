@@ -3,10 +3,11 @@
 **Read this first when picking up the work.** It's the short "where are we right now" note.
 Rewrite it (don't append) at the end of every session. The lasting overview is `context\CONTEXT.md`; history is in `context\session-log.md`.
 
-Last updated: 2026-12-15 (tweaks batch 3: character creator, pixel home, mini character)
+Last updated: 2026-12-15 (tweaks batch 4: creator only for new accounts, mini character placement)
 
 ## Where things stand
-- Live at https://nosilaax.github.io/MyPlanner/: login + Primary Pop (87f4bda), batches 1 + 2 (20335da). Batch 3 is on Ali's PC; check `git log` to see if it's pushed.
+- Live at https://nosilaax.github.io/MyPlanner/: login + Primary Pop (87f4bda), batches 1 + 2 (20335da), batch 3 (345a0ab). Batch 4 is on branch `claude/pixel-world` until Ali OKs it; check `git log` to see if main has it.
+- Batch 4: creator only after NEW PLAYER sign-up; mini you walks in the empty space of the Welcome card, and on the header's colored bar on Board/Calendar (no layout changes). sw.js v8.
 - Batch 3: card limit box fixed; character creator after sign-up (`js/avatar.js`, `js/world.js`); pixel home (yard, inside, signs); little you walking in the planner (`js/minime.js`); 🏠 header button; Settings › My character & pixel home. sw.js v7.
 - Ali has more tweaks coming.
 
@@ -16,7 +17,7 @@ Last updated: 2026-12-15 (tweaks batch 3: character creator, pixel home, mini ch
 3. **Ali:** Supabase "Allow new users to sign up" ON if friends should make accounts; Site URL = `https://nosilaax.github.io/MyPlanner/` (+ Redirect URLs).
 
 ## Open questions
-- Should the pixel home show every time the app opens (current), or only after sign-in? Settings has a switch either way.
+- None right now. (Ali confirmed: pixel home every time, with the Settings switch.)
 - Ideas not built: Homie Hangs itself, decorating inside, garden. In `backlog.md`.
 
 ## Reminders for whoever picks this up

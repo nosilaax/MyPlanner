@@ -1379,18 +1379,20 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
 
 /* =====================================================================
    THE MINI YOU in the planner (js/minime.js)
-   Home: walks along the bottom of the "Welcome" card (inside it).
-   Board / Calendar: walks along the top edge of the screen's main card.
+   Home: walks inside the "Welcome" card, in the empty space right of the words + chips
+         (minime.js sets the lane's left edge). Nothing gets bigger to fit it.
+   Board / Calendar (and Home on phones): walks on top of the colored bar under the header,
+         behind the header's buttons.
    ===================================================================== */
-.mp-hero.has-mini { padding-bottom: 84px; }
-.mp-board-card.has-mini, .mp-cal-card.has-mini { margin-top: 48px; }
-.mp-mini-lane { position: absolute; left: 18px; right: 18px; pointer-events: none; z-index: 2; }
+.mp-mini-lane { position: absolute; pointer-events: none; z-index: 2; }
 .mp-mini-lane[hidden] { display: none; }
-.mp-mini-lane.is-inside { bottom: 6px; height: 72px; border-bottom: 3px dashed color-mix(in srgb, var(--accent-3) 25%, transparent); }
-.mp-mini-lane.is-ledge { bottom: calc(100% + 2px); height: 56px; }
+.mp-mini-lane.is-hero { right: 18px; bottom: 16px; height: 72px; }
+/* The bar is the header's ::after stripe (bottom: -9px, 4px tall), so its top is 5px below the header. */
+.mp-mini-lane.is-bar { left: 0; right: 0; bottom: -5px; height: 50px; }
 .mp-mini { position: absolute; bottom: 0; left: 0; width: 44px; height: 62px; pointer-events: auto; cursor: pointer;
   transition-property: left; transition-timing-function: linear; }
-.mp-mini-lane.is-ledge .mp-mini { width: 36px; height: 51px; }
+/* On the bar it's a bit smaller, and taps go through it to the buttons it walks past */
+.mp-mini-lane.is-bar .mp-mini { width: 30px; height: 42px; pointer-events: none; }
 .mp-mini-art, .mp-mini-art .mp-avatar { width: 100%; height: 100%; display: block; }
 .mp-mini.is-left .mp-mini-art { transform: scaleX(-1); }
 .mp-mini.is-walking .mp-mini-art { animation: mp-walk-bob .3s steps(1) infinite; --me: 1.2; }

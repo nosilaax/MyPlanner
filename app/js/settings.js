@@ -12,7 +12,8 @@
    Restoring REPLACES everything on this device with the backup.
    ===================================================================== */
 import { $, toast } from "./utils.js";
-import { state, persistable, normalize, flush, DATA_VERSION } from "./store.js";
+import { state, persistable, normalize, flush, save, DATA_VERSION } from "./store.js";
+import { openMaker, goHome } from "./world.js";
 import { getFile, putFile, clearFiles, blobToBase64, base64ToBlob } from "./files.js";
 import { trapFocus } from "./editor.js";
 import { renderPanel as renderSync } from "./sync.js";
@@ -29,6 +30,8 @@ function msg(text, isError) {
 function openSettings() {
   returnFocus = document.activeElement;
   $("mp-set-name").value = state.data.name;
+  $("mp-set-homestart").checked = state.data.homeStart;
+  $("mp-set-minime").checked = state.data.miniMe;
   $("mp-set-import-confirm").hidden = true;
   pendingImport = null;
   msg("");
@@ -128,7 +131,12 @@ function applyImport() {
 }
 
 /* ------------------------------------------------------------ wiring */
-export function wireSettings(onNameChange) {
+export function wireSettings(onNameChange, onMiniChange) {
+  // Your character & pixel home
+  $("mp-set-avatar").addEventListener("click", () => { closeSettings(); openMaker("planner"); });
+  $("mp-set-gohome").addEventListener("click", () => { closeSettings(); goHome(); });
+  $("mp-set-homestart").addEventListener("change", (e) => { state.data.homeStart = e.target.checked; save(); });
+  $("mp-set-minime").addEventListener("change", (e) => { state.data.miniMe = e.target.checked; save(); onMiniChange(); });
   $("mp-settings-btn").addEventListener("click", openSettings);
   $("mp-set-x").addEventListener("click", closeSettings);
   // Signing out (Settings › Account & sync) brings up the login screen: close Settings behind it.

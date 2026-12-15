@@ -27,6 +27,9 @@ Last verified: 2026-12-14 against the code in `app\`.
 | `js/cats.js` | The ONE category list (Home's "My own" to-do categories), shared by cards and events; rename/delete follow-through; the category picker |
 | `js/settings.js` | Name, backup download/restore, storage info |
 | `js/sync.js` | Supabase: connect (config.js, or URL + key typed on the login screen), sign in / create account / sign out, "stay signed in", clearing the device on sign-out, upload/download with version numbers, conflicts, attachments in Storage, the Settings › Sync panel |
+| `js/avatar.js` | Your pixel character: every option (hair, eyes, colors…) and the code that draws it as an SVG. Saved as numbers in `state.data.avatar` |
+| `js/world.js` | Your pixel world after login: character creator, the yard (house, signs, walking), inside the house. Decides creator vs home vs straight to the planner |
+| `js/minime.js` | The little you in the planner: walks/emotes in the Welcome card and on top of the Board/Calendar cards, jumps on tab switch |
 | `js/login.js` | The pixel login screen: loading / connect / sign in + new player / "LEVEL UP!" panes, tabs, animations, locks the app behind it |
 | `js/config.js` | Supabase Project URL + **publishable** key, published with the site (Ali pastes them; empty = the login screen asks). `config.example.js` is an old leftover, safe to delete |
 | `vendor/supabase.js` | Supabase JS library v2.120.0 (UMD copy, so it works offline). Loaded only when sync is set up |
@@ -62,6 +65,12 @@ Keys starting with `_` are screen-only and never saved.
 - One planner per account on a device. `myplanner.sync`'s `user` says whose planner is on the device. Cleared (data + attachments + other copy) when: nobody's signed in and everything is uploaded; or a different account signs in. A tab locks itself if another tab signs in as someone else.
 - Offline with an expired sign-in: you still get in (the stored sign-in is trusted); sync catches up online.
 - Reminder toasts and the welcome toast only run after sign-in (`enterPlanner` in main.js); toasts are cleared when the login screen shows.
+
+## Character + pixel home (avatar.js, world.js, minime.js)
+- After login, `enterPlanner` (main.js) calls `startWorld()`: no character yet → waits for the first sync (max 5 s, `afterSync` in sync.js) → creator; else if `homeStart` → the yard; else straight to the planner. `afterWorld` (main.js) then plays the greeting, drops the mini you in, and shows reminder toasts.
+- `#mp-world` (z-index 85) sits under the login (90); the planner behind it is `inert`. Scenes: maker / yard / inside. House, garden, sun, birds are SVG drawn in world.js; signs, ground, room are CSS.
+- To add a character option: add an entry to the list in `OPTIONS` (avatar.js); the creator picks it up. Saved values are indexes, checked by `normalizeAvatar`.
+- Settings: Edit my character, Visit my pixel home, "Start at my pixel home" (`homeStart`), "Show my mini character" (`miniMe`). Header 🏠 button opens the yard.
 
 ## Behaviors worth knowing
 - **Card categories:** a to-do category linked to a card is that card's checklist (card shows `2/5`). Title follows the card. Greys out when the card is in a Done bucket or deleted. Steps can also be added from the card editor (goes to the Today category, created if needed).

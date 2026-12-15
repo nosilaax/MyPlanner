@@ -710,7 +710,9 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
 .mp-check-label input[type=checkbox]:not(.mp-check) { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; cursor: pointer; }
 .mp-pop-check { margin-top: 10px; font-size: 12.5px; }
 .mp-pop-inline { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 12.5px; font-weight: 600; }
-.mp-wip-input { width: 84px; flex: none; }
+/* Card limit box: small and fixed-width. (.mp-input says "flex: 1", which stretched it past the pop-up's edge.) */
+.mp-pop-inline .mp-wip-input { flex: 0 0 72px; width: 72px; }
+.mp-pop-inline > span { white-space: nowrap; }
 .mp-box-kind-btn { background: none; color: inherit; cursor: pointer; font-family: inherit; }
 .mp-box-kind-btn:hover { opacity: 1; background: color-mix(in srgb, currentColor 14%, transparent); }
 .mp-note.is-flash { animation: mp-flash .9s steps(6) 2; }
@@ -1145,3 +1147,259 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
 /* "Now": a red line with a pixel dot at the start */
 .mp-tl-now { position: absolute; left: 50px; right: 0; height: 0; border-top: 3px solid #d62839; z-index: 2; pointer-events: none; }
 .mp-tl-now::before { content: ""; position: absolute; left: -5px; top: -7px; width: 10px; height: 10px; background: #d62839; box-shadow: 1px 1px 0 var(--pixel); }
+
+/* =====================================================================
+   YOUR PIXEL WORLD (js/world.js): the character creator, the yard, inside the house.
+   It sits over the planner (z-index 85) and under the login screen (90).
+   Colors here are fixed (not the theme's): it's its own little game world.
+   ===================================================================== */
+.mp-world { position: fixed; inset: 0; z-index: 85; overflow: hidden; font-family: var(--font-body); color: #1b1f3b;
+  background: linear-gradient(180deg, #6fb6ff 0%, #a9d6ff 55%, #dff0ff 100%);
+  --ground: 30%;                           /* how tall the grass is */
+  --feet: calc(var(--ground) * .38);       /* where your character stands (from the bottom) */
+  --me: 4;                                 /* character size: each art "pixel" = 4 screen px */
+  touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.mp-world[hidden] { display: none; }
+.mp-world.is-leaving { animation: mp-iris .7s steps(8) forwards; pointer-events: none; }
+@media (max-width: 700px), (max-height: 620px) { .mp-world { --me: 3; } }
+.mp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* Chunky pixel button used all over the world */
+.mp-px-btn { font-family: var(--font-head); font-size: 9px; letter-spacing: 1px; padding: 9px 10px; cursor: pointer;
+  background: #fff; color: #1b1f3b; border: 3px solid #1b1f3b; box-shadow: 3px 3px 0 #1b1f3b; line-height: 1.2; }
+.mp-px-btn:hover { background: #fff4cc; }
+.mp-px-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #1b1f3b; }
+.mp-px-btn:focus-visible, .mp-maker-swatch:focus-visible, .mp-sign:focus-visible, .mp-house-door:focus-visible,
+.mp-inside-exit:focus-visible, .mp-maker-tab:focus-visible { outline: 3px dashed #d62839; outline-offset: 3px; }
+
+/* ---------------------------------------------------------------- the creator */
+.mp-maker { position: absolute; inset: 0; overflow-y: auto; display: flex; align-items: center; justify-content: center;
+  padding: max(16px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom));
+  background:
+    repeating-linear-gradient(0deg, rgba(29, 78, 216, .05) 0 2px, transparent 2px 24px),
+    repeating-linear-gradient(90deg, rgba(29, 78, 216, .05) 0 2px, transparent 2px 24px),
+    linear-gradient(180deg, #bcd6ff 0%, #e4efff 45%, #fff4cc 100%); }
+.mp-maker-win { position: relative; max-width: 860px; }
+.mp-maker-body { display: grid; grid-template-columns: 260px 1fr; gap: 18px; padding: 16px; }
+.mp-maker-head { margin: 0 0 10px; font-family: var(--font-head); font-size: 13px; line-height: 1.6; color: #d62839; text-align: center;
+  text-shadow: 2px 2px 0 #ffc93c; }
+/* The preview stands on a little grass tile */
+.mp-maker-stage { height: 300px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 18px;
+  background: linear-gradient(180deg, #cfe6ff 0 72%, #3fb55a 72% 78%, #2f9e4a 78% 100%); border: 3px solid #1b1f3b; }
+.mp-maker-preview .mp-avatar { width: 168px; height: 238px; display: block; }
+.mp-maker-quick { display: flex; gap: 10px; justify-content: center; margin-top: 12px; }
+.mp-maker-right { display: flex; flex-direction: column; min-width: 0; }
+.mp-maker-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.mp-maker-tab { font-family: var(--font-head); font-size: 9px; padding: 8px 12px; cursor: pointer; background: #e4efff; color: #1b1f3b;
+  border: 3px solid #1b1f3b; }
+.mp-maker-tab.is-active { background: #1d4ed8; color: #fff; box-shadow: inset 0 -3px 0 rgba(0,0,0,.25); }
+.mp-maker-rows { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 300px; }
+.mp-maker-row { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 10px; padding: 8px 10px;
+  background: #f6f8ff; border: 2px solid #c9d6f5; }
+.mp-maker-label { font-family: var(--font-head); font-size: 8px; line-height: 1.5; color: #1d4ed8; }
+.mp-maker-pick { display: flex; align-items: center; gap: 8px; }
+.mp-maker-arrow { padding: 6px 9px; font-size: 10px; }
+.mp-maker-value { flex: 1; text-align: center; font-weight: 700; font-size: 14px; }
+.mp-maker-count { font-size: 11px; color: #6b7393; min-width: 34px; text-align: right; }
+.mp-maker-swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.mp-maker-swatch { width: 26px; height: 26px; padding: 0; cursor: pointer; border: 2px solid #1b1f3b; box-shadow: 2px 2px 0 #1b1f3b; }
+.mp-maker-swatch.is-on { outline: 3px solid #ffc93c; outline-offset: 1px; transform: translateY(-2px); }
+.mp-maker-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 14px; }
+.mp-maker-actions .mp-login-go { margin: 0; padding: 13px 16px; }
+@media (max-width: 700px) {
+  .mp-maker { align-items: flex-start; }
+  .mp-maker-body { grid-template-columns: 1fr; gap: 12px; padding: 12px; }
+  .mp-maker-stage { height: 190px; padding-bottom: 12px; }
+  .mp-maker-preview .mp-avatar { width: 108px; height: 153px; }
+  .mp-maker-rows { min-height: 0; }
+  .mp-maker-row { grid-template-columns: 1fr; gap: 6px; }
+  .mp-maker-actions { position: sticky; bottom: 0; background: #fff; padding: 10px 0 2px; margin-top: 8px; }
+}
+
+/* The character picture: crisp pixels. In the creator it gently bobs. */
+.mp-avatar { image-rendering: pixelated; overflow: visible; }
+.mp-avatar.is-idle { animation: mp-bob 1.2s steps(2) infinite; }
+@keyframes mp-bob { 50% { transform: translateY(-3px); } }
+
+/* ---------------------------------------------------------------- the yard */
+.mp-yard, .mp-inside { position: absolute; inset: 0; cursor: pointer; }
+.mp-yard[hidden], .mp-inside[hidden], .mp-maker[hidden] { display: none; }
+.mp-yard-sky { position: absolute; inset: 0; pointer-events: none; }
+.mp-yard-sky .mp-cloud.c3 { top: 38%; }
+.mp-yard-sun { position: absolute; top: 7%; right: 12%; width: 96px; height: 96px; }
+.mp-yard-sun svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.mp-sun-rays { transform-origin: 16px 16px; animation: mp-spin 12s steps(16) infinite; }
+@keyframes mp-spin { to { transform: rotate(360deg); } }
+/* Birds fly across now and then, flapping (two frames). */
+.mp-bird { position: absolute; left: -40px; width: 30px; height: 20px; animation: mp-fly 22s linear infinite; }
+.mp-bird svg { width: 100%; height: 100%; display: block; animation: mp-bird-bob 1s steps(2) infinite; }
+.mp-bird .w-down { animation: mp-flap .5s steps(1) infinite; }
+.mp-bird .w-up { animation: mp-flap .5s steps(1) infinite reverse; }
+.mp-bird.b1 { top: 14%; }
+.mp-bird.b2 { top: 20%; width: 22px; height: 15px; animation-duration: 27s; animation-delay: -9s; }
+.mp-bird.b3 { top: 11%; width: 18px; height: 12px; animation-duration: 31s; animation-delay: -18s; }
+@keyframes mp-fly { from { left: -40px; } to { left: calc(100% + 40px); } }
+@keyframes mp-flap { 0% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes mp-bird-bob { 50% { transform: translateY(4px); } }
+/* Far-away hills, then the grass */
+.mp-yard-hills { position: absolute; left: 0; right: 0; bottom: calc(var(--ground) - 2px); height: 70px; pointer-events: none;
+  background:
+    radial-gradient(ellipse 30% 70px at 18% 100%, #7cc98a 98%, transparent 100%),
+    radial-gradient(ellipse 34% 60px at 78% 100%, #8fd49b 98%, transparent 100%); }
+.mp-yard-ground { position: absolute; left: 0; right: 0; bottom: 0; height: var(--ground); pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 22px, #36a852 22px 26px, transparent 26px 48px) 0 0 / 100% 6px no-repeat,
+    repeating-linear-gradient(90deg, rgba(0,0,0,.05) 0 8px, transparent 8px 16px) 0 12px / 100% 8px repeat-y,
+    linear-gradient(180deg, #4cc265 0 8px, #3fb55a 8px 100%);
+  border-top: 4px solid #2f9e4a; }
+/* The house sits on the grass line, in the middle. Its picture is 112 x 64 "pixels". */
+.mp-house { position: absolute; left: 50%; bottom: calc(var(--ground) - 6px); transform: translateX(-50%);
+  width: min(58vw, 560px, calc((100vh - var(--ground)) * 1.05)); aspect-ratio: 112 / 64; pointer-events: none; }
+.mp-house-art, .mp-house-art svg { width: 100%; height: 100%; display: block; }
+/* The path from the door down to the front of the grass */
+.mp-house::after { content: ""; position: absolute; top: 100%; left: 44%; width: 12%; height: calc(var(--ground) * 3);
+  max-height: 120px; background: repeating-linear-gradient(180deg, #e3c48c 0 10px, #d6b57a 10px 12px);
+  clip-path: polygon(10% 0, 90% 0, 110% 100%, -10% 100%); z-index: -1; }
+/* The real button over the painted door: x 51-61 and y 46-64 of the 112 x 64 picture */
+.mp-house-door { position: absolute; left: calc(100% * 50 / 112); width: calc(100% * 12 / 112); top: calc(100% * 45 / 64); height: calc(100% * 19 / 64);
+  pointer-events: auto; cursor: pointer; background: transparent; border: 0; padding: 0; }
+.mp-house-door:hover, .mp-house-door:focus-visible { background: rgba(255, 201, 60, .35); box-shadow: 0 0 0 3px #ffc93c, 0 0 18px 6px rgba(255, 220, 120, .8);
+  animation: mp-door-glow .8s steps(2) infinite; }
+@keyframes mp-door-glow { 50% { box-shadow: 0 0 0 3px #fff4cc, 0 0 24px 10px rgba(255, 220, 120, .9); } }
+/* Little label that pops up over the door / exit on hover */
+.mp-tip { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); white-space: nowrap;
+  font-family: var(--font-head); font-size: 8px; padding: 6px 8px; background: #1b1f3b; color: #fff; opacity: 0; pointer-events: none; }
+.mp-house-door:hover .mp-tip, .mp-house-door:focus-visible .mp-tip, .mp-inside-exit:hover .mp-tip, .mp-inside-exit:focus-visible .mp-tip { opacity: 1; }
+/* The empty garden bed, front left of the house */
+.mp-yard-garden { position: absolute; left: calc(50% - min(29vw, 280px) - 20px); bottom: calc(var(--ground) * .55); width: min(18vw, 170px); pointer-events: none; }
+.mp-yard-garden svg { width: 100%; height: auto; display: block; }
+
+/* Wooden arrow signs. The board is an arrow shape (clip-path), on a post. */
+.mp-sign { position: absolute; bottom: calc(var(--ground) * .5); display: flex; flex-direction: column; align-items: center;
+  background: none; border: 0; padding: 0; cursor: pointer; z-index: 2; }
+.mp-sign.is-left { left: 3%; }
+.mp-sign.is-right { right: 3%; }
+.mp-sign-board { position: relative; display: grid; place-items: center; min-width: 150px; padding: 14px 26px;
+  background: repeating-linear-gradient(180deg, #b07a3e 0 6px, #9c6a33 6px 8px); color: #fff8e6;
+  font-family: var(--font-head); font-size: 10px; line-height: 1.4; text-shadow: 2px 2px 0 #5e3a17;
+  filter: drop-shadow(3px 3px 0 #5e3a17); transition: filter .15s; }
+.mp-sign.is-right .mp-sign-board { clip-path: polygon(0 0, 84% 0, 100% 50%, 84% 100%, 0 100%); padding-right: 34px; }
+.mp-sign.is-left .mp-sign-board { clip-path: polygon(16% 0, 100% 0, 100% 100%, 16% 100%, 0 50%); padding-left: 34px; }
+.mp-sign-text, .mp-sign-soon { grid-area: 1 / 1; }
+.mp-sign-soon { opacity: 0; }
+.mp-sign-post { width: 12px; height: 54px; background: #7a4f22; box-shadow: inset -3px 0 0 #5e3a17; }
+.mp-sign.is-right:hover .mp-sign-board, .mp-sign.is-right:focus-visible .mp-sign-board { animation: mp-wiggle .5s steps(2) infinite; background: repeating-linear-gradient(180deg, #c48a48 0 6px, #ad7539 6px 8px); }
+@keyframes mp-wiggle { 50% { transform: translateX(4px); } }
+/* "Homie Hangs" isn't built yet: grey + "Coming soon!" on hover (or for 2 s after a tap) */
+.mp-sign.is-left { cursor: not-allowed; }
+.mp-sign.is-left:hover, .mp-sign.is-left.is-soon, .mp-sign.is-left:focus-visible { filter: grayscale(1); opacity: .75; }
+.mp-sign.is-left:hover .mp-sign-text, .mp-sign.is-left.is-soon .mp-sign-text, .mp-sign.is-left:focus-visible .mp-sign-text { opacity: 0; }
+.mp-sign.is-left:hover .mp-sign-soon, .mp-sign.is-left.is-soon .mp-sign-soon, .mp-sign.is-left:focus-visible .mp-sign-soon { opacity: 1; }
+
+/* ---------------------------------------------------------------- inside the house */
+.mp-inside { --floor: 34%; }
+.mp-inside-wall { position: absolute; left: 0; right: 0; top: 0; bottom: var(--floor);
+  background: repeating-linear-gradient(90deg, #fff1d6 0 28px, #ffe6b8 28px 56px); border-bottom: 10px solid #c98d4b; }
+.mp-inside-window { position: absolute; top: 16%; right: 14%; width: 150px; height: 110px; border: 8px solid #fffaf0;
+  background: linear-gradient(180deg, #6fb6ff, #bfe3ff); box-shadow: 4px 4px 0 rgba(0,0,0,.15); }
+.mp-inside-window::before, .mp-inside-window::after { content: ""; position: absolute; background: #fffaf0; }
+.mp-inside-window::before { left: calc(50% - 4px); top: 0; bottom: 0; width: 8px; }
+.mp-inside-window::after { top: calc(50% - 4px); left: 0; right: 0; height: 8px; }
+.mp-inside-frame { position: absolute; top: 20%; left: 40%; width: 70px; height: 54px; border: 6px dashed #d9b67c; opacity: .8; }
+.mp-inside-floor { position: absolute; left: 0; right: 0; bottom: 0; height: var(--floor);
+  background: repeating-linear-gradient(90deg, #c98d4b 0 70px, #b97d3d 70px 72px), #c98d4b;
+  box-shadow: inset 0 6px 0 rgba(0,0,0,.08); }
+.mp-inside-note { position: absolute; left: 0; right: 0; margin: 0 auto; top: 34%; width: min(340px, 80vw); cursor: default; }
+.mp-inside-note .mp-win-body { padding: 12px 14px; text-align: center; font-size: 14px; }
+.mp-inside-note p { margin: 4px 0; }
+.mp-inside-soon { font-family: var(--font-head); font-size: 8px; line-height: 1.6; color: #d62839; }
+/* The door back outside, on the left wall */
+.mp-inside-exit { position: absolute; left: 6%; bottom: var(--floor); width: 74px; height: 120px; cursor: pointer; padding: 0;
+  background: #8a5a2b; border: 6px solid #5e3a17; border-bottom: 0; box-shadow: inset -8px 0 0 #7a4c22; }
+.mp-inside-exit::after { content: ""; position: absolute; right: 10px; top: 56px; width: 8px; height: 8px; background: #ffc93c; }
+.mp-inside-exit:hover, .mp-inside-exit:focus-visible { box-shadow: inset -8px 0 0 #7a4c22, 0 0 18px 6px rgba(255, 220, 120, .8); }
+.mp-world[data-scene="inside"] { --feet: calc(34% * .45); }
+
+/* ---------------------------------------------------------------- you (in the yard / inside) */
+.mp-me { position: absolute; bottom: var(--feet); left: 0; width: calc(24px * var(--me)); height: calc(34px * var(--me));
+  z-index: 3; pointer-events: none; transition: transform .38s steps(6), opacity .38s steps(6); }
+.mp-me[hidden] { display: none; }
+.mp-me-art, .mp-me-art .mp-avatar { width: 100%; height: 100%; display: block; }
+.mp-me.is-left .mp-me-art { transform: scaleX(-1); }
+.mp-me-shadow { position: absolute; left: 18%; right: 18%; bottom: -6px; height: 8px; background: rgba(0,0,0,.18); z-index: -1; }
+/* Walking: the legs and arms take turns (2-frame steps), and the body bobs. */
+.mp-me.is-walking .mp-me-art { animation: mp-walk-bob .3s steps(1) infinite; }
+.mp-me.is-walking .leg-l, .mp-me.is-walking .arm-r { animation: mp-step .3s steps(1) infinite; }
+.mp-me.is-walking .leg-r, .mp-me.is-walking .arm-l { animation: mp-step .3s steps(1) infinite reverse; }
+@keyframes mp-step { 0% { transform: translateY(-1px); } 50% { transform: translateY(0); } }
+@keyframes mp-walk-bob { 0% { translate: 0 0; } 50% { translate: 0 calc(-1px * var(--me)); } }
+.mp-me.is-entering { transform: scale(.6) translateY(-10%); opacity: 0; }
+.mp-me.is-shrinking { transform: scale(.15) translateY(-300%); opacity: 0; transition: transform .5s steps(8), opacity .5s steps(8); }
+/* The speech bubble (♥ ★ ♪ …) */
+.mp-emote { position: absolute; left: 60%; bottom: 100%; min-width: 30px; padding: 4px 6px; text-align: center;
+  font-size: 16px; line-height: 1; background: #fff; border: 3px solid #1b1f3b; color: #d62839; opacity: 0; transform: scale(.4);
+  transition: opacity .15s steps(2), transform .15s steps(2); }
+.mp-emote::after { content: ""; position: absolute; left: 6px; top: 100%; width: 8px; height: 8px; background: #1b1f3b;
+  clip-path: polygon(0 0, 100% 0, 0 100%); }
+.mp-emote.is-on { opacity: 1; transform: scale(1); }
+
+/* ---------------------------------------------------------------- the top bar, hint, walk buttons */
+.mp-world-hud { position: absolute; left: 0; right: 0; top: 0; z-index: 4; display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; flex-wrap: wrap; padding: max(12px, env(safe-area-inset-top)) 14px 12px; pointer-events: none; }
+.mp-world-hud[hidden], .mp-world-hint[hidden], .mp-world-pad[hidden] { display: none; }
+.mp-world-where { font-family: var(--font-head); font-size: 11px; color: #fff; text-shadow: 2px 2px 0 #1b1f3b; }
+.mp-world-hud-btns { display: flex; gap: 8px; pointer-events: auto; }
+.mp-world-hint { position: absolute; left: 0; right: 0; bottom: max(10px, env(safe-area-inset-bottom)); margin: 0; z-index: 4; text-align: center;
+  font-family: var(--font-head); font-size: 8px; line-height: 1.6; color: #fff; text-shadow: 2px 2px 0 #1b1f3b; pointer-events: none; padding: 0 70px; }
+.mp-world-pad { position: absolute; left: 12px; right: 12px; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 5;
+  display: flex; justify-content: space-between; pointer-events: none; }
+.mp-world-pad .mp-px-btn { pointer-events: auto; font-size: 14px; padding: 10px 14px; touch-action: none; }
+@media (max-width: 700px) {
+  .mp-world { --ground: 34%; }
+  .mp-sign-board { min-width: 0; padding: 10px 14px; font-size: 8px; }
+  .mp-sign.is-right .mp-sign-board { padding-right: 24px; }
+  .mp-sign.is-left .mp-sign-board { padding-left: 24px; }
+  .mp-sign-post { height: 36px; }
+  .mp-sign.is-left { left: 1%; } .mp-sign.is-right { right: 1%; }
+  .mp-sign { bottom: calc(var(--ground) * .62); }
+  .mp-house { width: min(72vw, 420px); }
+  .mp-yard-garden { display: none; }
+  .mp-yard-sun { width: 64px; height: 64px; right: 8%; top: 12%; }
+  .mp-world-where { font-size: 9px; }
+  .mp-inside-window { width: 100px; height: 76px; right: 8%; }
+  .mp-inside-frame { display: none; }
+  .mp-inside-note { top: 16%; }
+}
+/* Reduced motion: no drifting clouds, flying birds or spinning sun (walking still works). */
+@media (prefers-reduced-motion: reduce) {
+  .mp-world .mp-cloud, .mp-bird, .mp-bird svg, .mp-sun-rays, .mp-avatar.is-idle, .mp-house-door:hover, .mp-me.is-walking .mp-me-art,
+  .mp-me.is-walking rect { animation: none !important; }
+  .mp-bird { display: none; }
+}
+
+/* =====================================================================
+   THE MINI YOU in the planner (js/minime.js)
+   Home: walks along the bottom of the "Welcome" card (inside it).
+   Board / Calendar: walks along the top edge of the screen's main card.
+   ===================================================================== */
+.mp-hero.has-mini { padding-bottom: 84px; }
+.mp-board-card.has-mini, .mp-cal-card.has-mini { margin-top: 48px; }
+.mp-mini-lane { position: absolute; left: 18px; right: 18px; pointer-events: none; z-index: 2; }
+.mp-mini-lane[hidden] { display: none; }
+.mp-mini-lane.is-inside { bottom: 6px; height: 72px; border-bottom: 3px dashed color-mix(in srgb, var(--accent-3) 25%, transparent); }
+.mp-mini-lane.is-ledge { bottom: calc(100% + 2px); height: 56px; }
+.mp-mini { position: absolute; bottom: 0; left: 0; width: 44px; height: 62px; pointer-events: auto; cursor: pointer;
+  transition-property: left; transition-timing-function: linear; }
+.mp-mini-lane.is-ledge .mp-mini { width: 36px; height: 51px; }
+.mp-mini-art, .mp-mini-art .mp-avatar { width: 100%; height: 100%; display: block; }
+.mp-mini.is-left .mp-mini-art { transform: scaleX(-1); }
+.mp-mini.is-walking .mp-mini-art { animation: mp-walk-bob .3s steps(1) infinite; --me: 1.2; }
+.mp-mini.is-walking .leg-l, .mp-mini.is-walking .arm-r, .mp-mini.is-jumping .leg-l { animation: mp-step .3s steps(1) infinite; }
+.mp-mini.is-walking .leg-r, .mp-mini.is-walking .arm-l, .mp-mini.is-jumping .leg-r { animation: mp-step .3s steps(1) infinite reverse; }
+.mp-mini-bubble { position: absolute; left: 70%; bottom: 100%; padding: 2px 5px; font-size: 12px; line-height: 1.1; white-space: nowrap;
+  background: #fff; color: var(--accent); border: 2px solid var(--pixel); opacity: 0; transform: scale(.4); pointer-events: none;
+  transition: opacity .15s steps(2), transform .15s steps(2); }
+.mp-mini-bubble.is-on { opacity: 1; transform: scale(1); }
+@media (prefers-reduced-motion: reduce) { .mp-mini .mp-mini-art, .mp-mini rect { animation: none !important; } }
+/* Settings checkboxes for the character */
+.mp-set-check { display: flex; align-items: center; gap: 8px; margin-top: 8px; cursor: pointer; }

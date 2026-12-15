@@ -13,6 +13,8 @@ Part of the MyPlanner context. Ideas, not promises. Ali decides what's next.
 - [x] Host it so it can be installed on the phone: https://nosilaax.github.io/MyPlanner/ (2026-12-14).
 
 ## Ideas
+- Homie Hangs (visit friends' homes / hang out), decorating the inside of your house, planting the garden (e.g. as a reward for finished to-dos).
+- More character options (hats, outfits) and a character name.
 - Repeating events; reminders/notifications before an event.
 - Drag events on the timeline / calendar to change their time or day.
 - Saved board filters (e.g. "Groceries due this week").

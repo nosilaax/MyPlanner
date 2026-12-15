@@ -42,9 +42,14 @@
                     event can span days). time/endTime = "HH:MM" ("" when allDay). cat = category
                     name like cards. color = "#rrggbb" or "" (then the category's color is used).
      calDetails: false            calendar bubbles show more than the title (time, place) when true
+     avatar: null                 your pixel character: { hair: 3, skin: 1, ... } (numbers that pick
+                                  options in avatar.js). null = not made yet (the creator opens).
+     homeStart: true              open on your pixel home (world.js) each time; false = straight to the planner
+     miniMe: true                 show the little walking you in the planner (minime.js)
      updated: 1765700000000       when it was last saved (ms since 1970)
    }
    ===================================================================== */
+import { normalizeAvatar } from "./avatar.js";
 import { $, uid, parseDay, toast } from "./utils.js";
 
 export const LS_DATA = "myplanner.data";     // localStorage key for everything
@@ -100,7 +105,8 @@ export function emptyData() {
     todos: { daily: [], weekly: [], boxes: [] },
     categories: [], reminders: [],
     board: { buckets: starterBuckets(), cards: [] },
-    events: [], calDetails: false
+    events: [], calDetails: false,
+    avatar: null, homeStart: true, miniMe: true
   };
 }
 
@@ -131,6 +137,9 @@ export function normalize(d) {
   out.todos = normTodos(d.todos, out.board);
   out.events = normEvents(d.events);
   out.calDetails = !!d.calDetails;
+  out.avatar = normalizeAvatar(d.avatar);          // checks every number points at a real option
+  out.homeStart = d.homeStart !== false;           // missing (older saves) = true
+  out.miniMe = d.miniMe !== false;                 // the little you walking in the planner's header
   return out;
 }
 

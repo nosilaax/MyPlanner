@@ -1,0 +1,198 @@
+/* =====================================================================
+   minime.js — the little you that lives in the planner.
+
+   On Home it strolls back and forth along the bottom of the "Welcome, Ali"
+   card, stopping now and then to emote (♥ ♪ ★ …). On Board and Calendar it
+   walks along the top edge of that screen's main card. When you switch tabs it
+   JUMPS over to the new screen (an arc from where it was to where it lands).
+   Tap it and it hops and sends you a heart.
+
+   main.js calls:
+     miniRect()          → where the little you is on screen right now (before a tab switch)
+     miniOnView(view, r) → move into that screen's lane, jumping from rect r
+     miniLand()          → drop in from the top (when you come from your pixel home)
+   Settings › "Show my mini character in the planner" turns it off (state.data.miniMe).
+   ===================================================================== */
+
+import { $, el } from "./utils.js";
+import { state } from "./store.js";
+import { avatarSVG } from "./avatar.js";
+
+const EMOTES = ["♥", "♪", "★", "!", "☺", "z", "♥"];
+let mini = null;       // the element: <div class="mp-mini"> with the picture + a speech bubble
+let lane = null;       // the strip it walks in right now
+let view = "home";
+let timer = 0;         // the next "decide what to do" moment
+let x = 0;             // its left edge inside the lane, in px
+
+const reduced = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const wanted = () => !!(state.data.avatar && state.data.miniMe);
+
+// Builds the element once.
+function make() {
+  if (mini) { return mini; }
+  mini = el("div", "mp-mini");
+  mini.setAttribute("role", "img");
+  const art = el("div", "mp-mini-art");
+  const bubble = el("span", "mp-mini-bubble");
+  mini.append(art, bubble);
+  // Tap: a hop and a heart.
+  mini.addEventListener("click", () => { hop(); say("♥"); });
+  return mini;
+}
+
+function dress() {
+  if (!mini) { return; }
+  const art = mini.querySelector(".mp-mini-art");
+  art.textContent = "";
+  art.append(avatarSVG(state.data.avatar));
+  mini.setAttribute("aria-label", "Your character" + (state.data.name ? ", " + state.data.name : ""));
+}
+
+// The strip to walk in, for each screen. It's made the first time, inside that screen's card.
+function laneFor(v) {
+  const id = "mp-mini-lane-" + v;
+  let l = $(id);
+  if (l) { return l; }
+  const host = v === "home" ? document.querySelector("#mp-view-home .mp-hero")
+    : v === "board" ? document.querySelector("#mp-view-board .mp-board-card")
+    : document.querySelector("#mp-view-calendar .mp-cal-card");
+  if (!host) { return null; }
+  l = el("div", "mp-mini-lane " + (v === "home" ? "is-inside" : "is-ledge"));
+  l.id = id;
+  l.setAttribute("aria-hidden", "true");
+  host.append(l);
+  return l;
+}
+
+// Turns the lanes on/off (they add a little room to the cards, see style.css).
+function showLanes(on) {
+  document.querySelectorAll(".mp-mini-lane").forEach((l) => { l.hidden = !on; });
+  ["#mp-view-home .mp-hero", "#mp-view-board .mp-board-card", "#mp-view-calendar .mp-cal-card"].forEach((q) => {
+    const h = document.querySelector(q);
+    if (h) { h.classList.toggle("has-mini", on); }
+  });
+}
+
+/* ------------------------------------------------------------ strolling */
+function laneWidth() { return lane ? lane.clientWidth : 0; }
+
+function setX(px, ms) {
+  x = px;
+  mini.style.transitionDuration = (ms || 0) + "ms";
+  mini.style.left = Math.round(px) + "px";
+}
+
+// Every few seconds: walk somewhere (left or right), or stand and emote.
+function decide() {
+  clearTimeout(timer);
+  if (!mini || !lane || !mini.isConnected) { return; }
+  const room = Math.max(0, laneWidth() - mini.offsetWidth);
+  if (reduced() || room < 20) {
+    // No walking: just an emote now and then.
+    timer = setTimeout(() => { say(pick()); decide(); }, 7000 + Math.random() * 5000);
+    return;
+  }
+  if (Math.random() < .3) {
+    say(pick());
+    timer = setTimeout(decide, 2200 + Math.random() * 1500);
+    return;
+  }
+  // Walk to a random spot at least 60 px away, at about 45 px a second.
+  let to = Math.random() * room;
+  if (Math.abs(to - x) < 60) { to = x > room / 2 ? Math.max(0, x - 80 - Math.random() * 80) : Math.min(room, x + 80 + Math.random() * 80); }
+  const ms = Math.abs(to - x) / 45 * 1000;
+  mini.classList.toggle("is-left", to < x);
+  mini.classList.add("is-walking");
+  setX(to, ms);
+  timer = setTimeout(() => {
+    mini.classList.remove("is-walking");
+    timer = setTimeout(decide, 1200 + Math.random() * 2600);
+  }, ms);
+}
+
+function pick() { return EMOTES[Math.floor(Math.random() * EMOTES.length)]; }
+
+function say(text) {
+  if (!mini) { return; }
+  const b = mini.querySelector(".mp-mini-bubble");
+  b.textContent = text;
+  b.classList.remove("is-on");
+  void b.offsetWidth;   // restart the pop-in
+  b.classList.add("is-on");
+  clearTimeout(b._t);
+  b._t = setTimeout(() => b.classList.remove("is-on"), 1600);
+}
+
+function hop() {
+  if (!mini || reduced() || !mini.animate) { return; }
+  mini.animate([{ transform: "translateY(0)" }, { transform: "translateY(-14px)" }, { transform: "translateY(0)" }],
+    { duration: 380, easing: "steps(6)" });
+}
+
+// Stops walking right where it is (reads the half-finished transition's spot).
+function freeze() {
+  clearTimeout(timer);
+  if (!mini || !mini.isConnected) { return; }
+  const now = mini.offsetLeft;
+  mini.classList.remove("is-walking");
+  setX(now, 0);
+}
+
+/* ------------------------------------------------------------ what main.js calls */
+
+// Where it is on screen now (or null when it isn't showing).
+export function miniRect() {
+  if (!mini || !mini.isConnected || mini.offsetParent === null) { return null; }
+  return mini.getBoundingClientRect();
+}
+
+// Into the lane of screen `v`, jumping from `from` (a screen rect) if given.
+export function miniOnView(v, from) {
+  view = v;
+  if (!wanted()) { showLanes(false); if (mini) { freeze(); mini.remove(); } return; }
+  make();
+  dress();
+  const next = laneFor(v);
+  if (!next) { return; }
+  showLanes(true);
+  freeze();
+  lane = next;
+  lane.append(mini);
+  // Land somewhere near the left third, so it's easy to spot.
+  const room = Math.max(0, laneWidth() - mini.offsetWidth);
+  setX(Math.min(room, room * (.15 + Math.random() * .25)), 0);
+  if (from) { jumpFrom(from); }
+  timer = setTimeout(decide, 1500);
+}
+
+// The jump: from the old spot, up in an arc, down onto the new spot (pixel-steppy).
+function jumpFrom(from) {
+  if (reduced() || !mini.animate) { return; }
+  const to = mini.getBoundingClientRect();
+  const dx = from.left - to.left, dy = from.top - to.top;
+  if (Math.abs(dx) < 2 && Math.abs(dy) < 2) { hop(); return; }
+  const peak = Math.min(dy, 0) - 70;   // the top of the arc: above whichever spot is higher
+  mini.classList.toggle("is-left", dx > 0);
+  mini.classList.add("is-jumping");
+  const a = mini.animate([
+    { transform: "translate(" + dx + "px," + dy + "px)" },
+    { transform: "translate(" + dx * .5 + "px," + (peak) + "px)", offset: .5 },
+    { transform: "translate(0,0)" }
+  ], { duration: 650, easing: "steps(14)" });
+  a.onfinish = () => { mini.classList.remove("is-jumping"); say(pick()); };
+}
+
+// Coming in from your pixel home: drop in from above the screen.
+export function miniLand() {
+  miniOnView(view, { left: window.innerWidth / 2, top: -120 });
+}
+
+// Redraws after a change to the character or the setting.
+export function miniRefresh() { miniOnView(view, null); }
+
+// Pause when the app is in the background (no point walking nobody's watching).
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") { freeze(); } else if (mini && mini.isConnected) { timer = setTimeout(decide, 800); }
+});
+document.addEventListener("mp:avatar", () => { if (mini) { dress(); } });

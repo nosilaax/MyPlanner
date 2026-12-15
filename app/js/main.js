@@ -26,12 +26,15 @@ import { wireEditor, closeEditor } from "./editor.js";
 import { renderCalendar, wireCalendar } from "./calendar.js";
 import { wireSettings } from "./settings.js";
 import { initSync } from "./sync.js";
+import { initWorld, startWorld, goHome } from "./world.js";
+import { miniRect, miniOnView, miniLand, miniRefresh } from "./minime.js";
 
 const VIEWS = ["home", "board", "calendar"];
 
 /* ------------------------------------------------------------ screens */
 function showView(view) {
   if (VIEWS.indexOf(view) < 0) { view = "home"; }
+  const miniFrom = miniRect();   // where the little you is now, so it can jump to the new screen
   state.view = view;
   app.setAttribute("data-view", view);
   VIEWS.forEach((v) => { $("mp-view-" + v).hidden = v !== view; });
@@ -46,6 +49,7 @@ function showView(view) {
   if (view === "board") { renderBoard(); }
   if (view === "calendar") { renderCalendar(); }
   document.title = "MyPlanner · " + view.charAt(0).toUpperCase() + view.slice(1);
+  miniOnView(view, miniFrom);
 }
 
 function route() {
@@ -83,7 +87,10 @@ function boot() {
   wireEditor();
   wireCalendar();
   wireEvents();
-  wireSettings(() => greet());
+  wireSettings(() => greet(), miniRefresh);
+  // Your pixel world (character creator + home). afterWorld runs when you walk into the planner.
+  initWorld(afterWorld);
+  $("mp-home-btn").addEventListener("click", goHome);
 
   // Stat chips jump to their screen.
   app.querySelectorAll(".mp-stat[data-goto]").forEach((b) => b.addEventListener("click", () => {
@@ -134,12 +141,26 @@ function enterPlanner(returning) {
 
   greet();
   renderAll();
-  // Pop up today's reminders (only now, so they never show on top of the login screen).
-  primeReminderAlerts();
-  if (!returning && !welcomed) {
-    toast("Welcome to your planner! Set your name in ⚙ Settings, and add the app to your home screen from your browser's menu.");
-  }
+  firstVisit = !returning && !welcomed;
   welcomed = true;
+  // Next: your pixel world (the character creator the first time, then your home), unless
+  // you turned "Start at my pixel home" off. It calls afterWorld when you head into the planner.
+  startWorld();
+}
+
+let firstVisit = false;
+
+// You're in the planner now. dropIn = you walked in from your pixel home (the little you drops
+// into the header); false = the world was skipped or closed some other way.
+function afterWorld(dropIn) {
+  greet();   // replay the "Welcome, Ali" typing now that you can see it
+  if (dropIn) { miniLand(); } else { miniRefresh(); }
+  // Pop up today's reminders (only now, so they never show on top of the login screen or your home).
+  primeReminderAlerts();
+  if (firstVisit) {
+    toast("Welcome to your planner! Set your name in ⚙ Settings, and add the app to your home screen from your browser's menu.");
+    firstVisit = false;
+  }
 }
 
 /* ------------------------------------------------------------ never lose a change */

@@ -3,21 +3,21 @@
 **Read this first when picking up the work.** It's the short "where are we right now" note.
 Rewrite it (don't append) at the end of every session. The lasting overview is `context\CONTEXT.md`; history is in `context\session-log.md`.
 
-Last updated: 2026-12-15 (tweaks batch 2: categories, filters, events, timeline)
+Last updated: 2026-12-15 (tweaks batch 3: character creator, pixel home, mini character)
 
 ## Where things stand
-- Live at https://nosilaax.github.io/MyPlanner/: login screen + Primary Pop (commit 87f4bda), then tweaks batches 1 + 2 (check `git log` to confirm they were pushed).
-- Batch 1: "containers" → "categories"; bucket badges (To Do ✎ yellow, Doing ▶ blue, Done ✓ green); centered pills.
-- Batch 2: card categories shared with Home (`js/cats.js`); board Filters panel; red + per bucket; calendar events + editor (`js/events.js`); Titles / More details; Today's Timeline on Home. sw.js v6.
+- Live at https://nosilaax.github.io/MyPlanner/: login + Primary Pop (87f4bda), batches 1 + 2 (20335da). Batch 3 is on Ali's PC; check `git log` to see if it's pushed.
+- Batch 3: card limit box fixed; character creator after sign-up (`js/avatar.js`, `js/world.js`); pixel home (yard, inside, signs); little you walking in the planner (`js/minime.js`); 🏠 header button; Settings › My character & pixel home. sw.js v7.
 - Ali has more tweaks coming.
 
 ## Next steps
-1. Take Ali's next batch of tweaks.
-2. **Ali:** Supabase "Allow new users to sign up" ON if friends should make accounts; Site URL = `https://nosilaax.github.io/MyPlanner/` (+ Redirect URLs).
-3. **Ali:** sign in on the computer and phone against the real Supabase project; check sync both ways (events sync too: they're in the same planner document).
+1. Ali tries the character + home on the computer and phone and gives feedback.
+2. Take Ali's next batch of tweaks.
+3. **Ali:** Supabase "Allow new users to sign up" ON if friends should make accounts; Site URL = `https://nosilaax.github.io/MyPlanner/` (+ Redirect URLs).
 
 ## Open questions
-- Optional extras not built (not asked for): "Forgot password?", "player name" on sign-up, repeating events. In `backlog.md`.
+- Should the pixel home show every time the app opens (current), or only after sign-in? Settings has a switch either way.
+- Ideas not built: Homie Hangs itself, decorating inside, garden. In `backlog.md`.
 
 ## Reminders for whoever picks this up
 - Claude never writes the Supabase key into any file, doc or memory (Ali pastes it into config.js). The secret/service_role key never goes anywhere near the app.

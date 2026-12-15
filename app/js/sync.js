@@ -418,7 +418,18 @@ export async function syncNow() {
   } finally {
     busy = false;
     renderPanel();
+    // Tell anyone waiting in afterSync() that a sync round is over (worked or not).
+    syncWaiters.splice(0).forEach((done) => done());
   }
+}
+
+// world.js asks "has this device heard from the cloud yet?" before deciding whether to show
+// the character creator: on a new phone your character may already be in the cloud copy.
+// Resolves after the next sync finishes, or after `ms` at the most (offline, slow internet).
+const syncWaiters = [];
+export function afterSync(ms) {
+  if (!sb || !user || !navigator.onLine || (meta.base !== null && !busy)) { return Promise.resolve(); }
+  return new Promise((done) => { syncWaiters.push(done); setTimeout(done, ms); });
 }
 
 // One round: look at the cloud row, then download, upload, or (rarely) sort out a conflict.

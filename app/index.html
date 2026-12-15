@@ -172,6 +172,99 @@
     </div>
   </section>
 
+  <!-- ===================================================== YOUR PIXEL WORLD (js/world.js)
+       Shows after the login screen, above the planner. It has 3 "scenes"; one shows at a time:
+         maker  = the character creator (first time, or ✎ Edit character)
+         yard   = outside your house: walk around, the door, and the two signs
+         inside = inside your (still empty) house
+       The house, signs, sun and birds are pixel SVGs that world.js draws into the empty
+       elements below (so this file stays short).
+  -->
+  <section id="mp-world" class="mp-world" hidden>
+    <!-- Scene 1: character creator -->
+    <div id="mp-maker" class="mp-maker" hidden>
+      <div class="mp-login-sky" aria-hidden="true">
+        <div class="mp-cloud c1"></div><div class="mp-cloud c2"></div><div class="mp-cloud c3"></div>
+      </div>
+      <div class="mp-win mp-maker-win" role="dialog" aria-labelledby="mp-maker-title">
+        <div class="mp-win-bar">
+          <span><svg class="mp-icon"><use href="#px-star"/></svg><span id="mp-maker-title">character.exe</span></span>
+          <span class="mp-win-btns" aria-hidden="true"><i></i><i></i><i></i></span>
+        </div>
+        <div class="mp-win-body mp-maker-body">
+          <!-- Left: the big preview of your character -->
+          <div class="mp-maker-left">
+            <h2 class="mp-maker-head">CREATE YOUR<br>CHARACTER</h2>
+            <div class="mp-maker-stage"><div id="mp-maker-preview" class="mp-maker-preview"></div></div>
+            <div class="mp-maker-quick">
+              <button id="mp-maker-random" class="mp-px-btn" type="button">&#127922; Random</button>
+              <button id="mp-maker-reset" class="mp-px-btn" type="button">&#8634; Reset</button>
+            </div>
+          </div>
+          <!-- Right: the choices, in 4 tabs. world.js builds the rows from PARTS in avatar.js. -->
+          <div class="mp-maker-right">
+            <div id="mp-maker-tabs" class="mp-maker-tabs" role="tablist" aria-label="Character parts"></div>
+            <div id="mp-maker-rows" class="mp-maker-rows"></div>
+            <div class="mp-maker-actions">
+              <button id="mp-maker-cancel" class="mp-px-btn" type="button" hidden>Cancel</button>
+              <button id="mp-maker-save" class="mp-login-go" type="button"><span class="arrow">&#9654;</span> SAVE &amp; GO HOME</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scene 2: outside your house -->
+    <div id="mp-yard" class="mp-yard" hidden>
+      <div class="mp-yard-sky" aria-hidden="true">
+        <div id="mp-yard-sun" class="mp-yard-sun"></div>
+        <div class="mp-cloud c1"></div><div class="mp-cloud c2"></div><div class="mp-cloud c3"></div>
+        <div id="mp-yard-birds" class="mp-yard-birds"></div>
+      </div>
+      <div class="mp-yard-hills" aria-hidden="true"></div>
+      <div class="mp-yard-ground" aria-hidden="true"></div>
+      <!-- the house (drawn by world.js) with a real button over its door -->
+      <div id="mp-house" class="mp-house">
+        <div id="mp-house-art" class="mp-house-art" aria-hidden="true"></div>
+        <button id="mp-house-door" class="mp-house-door" type="button" aria-label="Go inside your house"><span class="mp-tip">Go inside</span></button>
+      </div>
+      <div id="mp-yard-garden" class="mp-yard-garden" aria-hidden="true"></div>
+      <!-- the two wooden arrow signs -->
+      <button id="mp-sign-hangs" class="mp-sign is-left" type="button" aria-disabled="true" aria-label="Homie Hangs (coming soon)">
+        <span class="mp-sign-board"><span class="mp-sign-text">Homie Hangs</span><span class="mp-sign-soon">Coming soon!</span></span><span class="mp-sign-post"></span>
+      </button>
+      <button id="mp-sign-planner" class="mp-sign is-right" type="button" aria-label="Go to MyPlanner">
+        <span class="mp-sign-board"><span class="mp-sign-text">MyPlanner</span></span><span class="mp-sign-post"></span>
+      </button>
+    </div>
+
+    <!-- Scene 3: inside your house -->
+    <div id="mp-inside" class="mp-inside" hidden>
+      <div class="mp-inside-wall" aria-hidden="true"><div class="mp-inside-window"></div><div class="mp-inside-frame"></div></div>
+      <div class="mp-inside-floor" aria-hidden="true"></div>
+      <div class="mp-inside-note mp-win">
+        <div class="mp-win-bar"><span>home.exe</span><span class="mp-win-btns" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <div class="mp-win-body"><p>It's a little empty in here&hellip;</p><p class="mp-inside-soon">Decorating is coming soon!</p></div>
+      </div>
+      <button id="mp-inside-exit" class="mp-inside-exit" type="button"><span class="mp-tip">Go outside</span><span class="mp-sr">Go outside</span></button>
+    </div>
+
+    <!-- Shared by the yard and inside: you, the walk buttons, and the top bar -->
+    <div id="mp-me" class="mp-me" aria-hidden="true"><div id="mp-me-art" class="mp-me-art"></div><div class="mp-me-shadow"></div></div>
+    <div id="mp-world-hud" class="mp-world-hud" hidden>
+      <span id="mp-world-where" class="mp-world-where">HOME SWEET HOME</span>
+      <span class="mp-world-hud-btns">
+        <button id="mp-world-edit" class="mp-px-btn" type="button">&#9998; Character</button>
+        <button id="mp-world-skip" class="mp-px-btn" type="button">Planner &#9654;</button>
+      </span>
+    </div>
+    <p id="mp-world-hint" class="mp-world-hint" hidden>&larr; &rarr; or tap the ground to walk &middot; click the door to go in</p>
+    <div id="mp-world-pad" class="mp-world-pad" hidden>
+      <button id="mp-walk-left" class="mp-px-btn" type="button" aria-label="Walk left">&#9664;</button>
+      <button id="mp-walk-right" class="mp-px-btn" type="button" aria-label="Walk right">&#9654;</button>
+    </div>
+  </section>
+
   <!-- ===================================================== header (logo, screen tabs, theme, settings) -->
   <header class="mp-header">
     <div class="mp-brand">
@@ -192,6 +285,10 @@
         </button>
         <div id="mp-theme-menu" class="mp-theme-menu" role="menu" hidden></div>
       </div>
+      <!-- Back to your pixel home (outside your house) -->
+      <button id="mp-home-btn" class="mp-icon-btn" type="button" aria-label="My pixel home" title="My pixel home">
+        <svg class="mp-icon" aria-hidden="true"><use href="#px-home"/></svg>
+      </button>
       <button id="mp-settings-btn" class="mp-icon-btn" type="button" aria-haspopup="dialog" aria-label="Settings" title="Settings">
         <svg class="mp-icon" aria-hidden="true"><use href="#px-gear"/></svg>
       </button>
@@ -522,6 +619,16 @@
             <button class="mp-btn mp-btn-primary" type="submit">Save</button>
           </div>
         </form>
+        <!-- Your pixel character and home (js/world.js) -->
+        <div class="mp-field">
+          <span class="mp-field-label">My character &amp; pixel home</span>
+          <div class="mp-pop-row">
+            <button id="mp-set-avatar" class="mp-btn mp-btn-sm mp-btn-primary" type="button">&#9998; Edit my character</button>
+            <button id="mp-set-gohome" class="mp-btn mp-btn-sm" type="button">Visit my pixel home</button>
+          </div>
+          <label class="mp-set-check mp-small"><input id="mp-set-homestart" class="mp-check" type="checkbox"> Start at my pixel home when I open the app</label>
+          <label class="mp-set-check mp-small"><input id="mp-set-minime" class="mp-check" type="checkbox"> Show my mini character in the planner</label>
+        </div>
         <div class="mp-field" id="mp-sync">
           <span class="mp-field-label">Account &amp; sync (phone &#8644; computer)</span>
           <p id="mp-sync-status" class="mp-small mp-muted mp-set-p"></p>

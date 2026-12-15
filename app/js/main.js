@@ -23,7 +23,7 @@ import { renderTodos, wireTodos, syncBoxTitles } from "./todos.js";
 import { renderNotes, layoutNotes, wireReminders, primeReminderAlerts } from "./notes.js";
 import { renderBoard, wireBoard } from "./board.js";
 import { wireEditor, closeEditor } from "./editor.js";
-import { renderCalendar, wireCalendar } from "./calendar.js";
+import { renderCalendar, wireCalendar, hideCalendarExtras } from "./calendar.js";
 import { wireSettings } from "./settings.js";
 import { initSync } from "./sync.js";
 import { initWorld, startWorld, goHome } from "./world.js";
@@ -50,7 +50,7 @@ function showView(view) {
   // Each screen is drawn when it's shown (hidden screens can't measure themselves).
   if (view === "home") { renderTodos(); renderNotes(); renderTimeline(); }
   if (view === "board") { renderBoard(); }
-  if (view === "calendar") { renderCalendar(); }
+  if (view === "calendar") { renderCalendar(); } else { hideCalendarExtras(); }   // the double-click mini pop-up goes away when you leave
   if (view === "mind") { renderMind(); } else { hideMind(); }
   document.title = "MyPlanner · " + (view === "mind" ? "Mind Map" : view.charAt(0).toUpperCase() + view.slice(1));
   miniOnView(view, miniFrom);

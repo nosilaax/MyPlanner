@@ -153,6 +153,18 @@ function eventsChanged() {
   save();
 }
 
+// The calendar's double-click quick add: an all-day event called `title` on `day` ("YYYY-MM-DD").
+// Returns the new event, or null if you're at the most events allowed.
+export function quickAddEvent(day, title) {
+  if (state.data.events.length >= MAX_EVENTS) { toast("You have the most events allowed (" + MAX_EVENTS + ").", "error"); return null; }
+  const now = Date.now();
+  const e = { id: "e_" + uid(), created: now, updated: now, title: title.slice(0, 80), desc: "", start: day, end: day, allDay: true,
+    time: "", endTime: "", location: "", cat: "", color: "" };
+  state.data.events.push(e);
+  eventsChanged();
+  return e;
+}
+
 function saveEvent() {
   const v = values();
   if (!v.title) { $("mp-ev-title").classList.add("is-invalid"); $("mp-ev-title").focus(); msg("A title is required.", true); return; }

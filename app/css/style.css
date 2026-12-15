@@ -831,6 +831,19 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
 
 /* ------------------------------------------------------------- calendar */
 .mp-cal-filters { display: inline-flex; gap: 12px; margin-right: 6px; }
+/* Double-click quick add (calendar.js openDayQuick): a small box floating where you clicked. */
+.mp-cal-qpop { position: fixed; z-index: 80; width: min(300px, calc(100vw - 16px)); display: grid; gap: 8px; padding: 10px;
+  background: var(--surface); border: 2px solid var(--accent); border-radius: 12px; box-shadow: 4px 4px 0 var(--pixel); animation: mp-zoom .2s steps(3) both; }
+.mp-cal-qpop-when { font-size: 12px; font-weight: 800; color: var(--accent); }
+.mp-cal-qpop-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.mp-cal-cell { user-select: none; -webkit-user-select: none; }
+/* Day pop-out (double-click a day): the day's list, bigger. */
+.mp-dayview-box { max-width: 640px; display: flex; flex-direction: column; max-height: calc(100dvh - 56px); }
+.mp-dayview-box .mp-modal-head { justify-content: flex-start; }
+.mp-dayview-box .mp-modal-head .mp-h2 { flex: 1; text-align: center; margin: 0; }
+.mp-dayview-list .mp-item-text { font-size: 17px; font-weight: 700; }
+.mp-dayview-list .mp-small { font-size: 14px; white-space: pre-wrap; }
+.mp-dayview-foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 12px 20px 16px; border-top: 2px solid var(--border); }   /* double-clicking a day shouldn't highlight its number */
 /* Category filter: the button turns accent-colored while something is hidden; the tick list sits above the grid. */
 #mp-cal-cat-btn.is-on { background: var(--accent); color: var(--on-accent, #fff); border-color: var(--accent); }
 .mp-cal-cats { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 12px; margin: 0 0 12px;

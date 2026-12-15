@@ -594,6 +594,26 @@
     </div>
   </div>
 
+  <!-- ===================================================== Day pop-out: double-click a calendar day (js/calendar.js) -->
+  <div id="mp-dayview" class="mp-modal" hidden>
+    <div class="mp-modal-backdrop" id="mp-dayview-backdrop"></div>
+    <div class="mp-modal-box mp-card mp-dayview-box" role="dialog" aria-modal="true" aria-labelledby="mp-dayview-title">
+      <div class="mp-modal-head">
+        <button type="button" class="mp-btn mp-btn-sm" id="mp-dayview-prev" aria-label="Previous day">&#9664;</button>
+        <h2 class="mp-h2" id="mp-dayview-title">Day</h2>
+        <button type="button" class="mp-btn mp-btn-sm" id="mp-dayview-next" aria-label="Next day">&#9654;</button>
+        <button type="button" class="mp-x mp-modal-x" id="mp-dayview-x" aria-label="Close">&times;</button>
+      </div>
+      <div class="mp-modal-body">
+        <ul id="mp-dayview-list" class="mp-list mp-cal-day-list mp-dayview-list"></ul>
+      </div>
+      <div class="mp-dayview-foot">
+        <button type="button" class="mp-btn mp-btn-sm" id="mp-dayview-card">+ Card due this day</button>
+        <button type="button" class="mp-btn mp-btn-sm mp-btn-primary" id="mp-dayview-event">+ Event</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ===================================================== EVENT editor (js/events.js) -->
   <!-- ===================================================== Clean up calendar (js/cleanup.js) -->
   <div id="mp-clean-modal" class="mp-modal" hidden>

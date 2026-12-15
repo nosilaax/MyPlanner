@@ -23,16 +23,23 @@
                  or "Add card"     (a card in your first bucket, due that day)
    "+ Card due this day" opens the full card editor with the date set.
 
+   Click an empty part of a day (tap on a phone) for a mini pop-up
+   right there: type a title → Add (an all-day event that day), or
+   "More details…" for the full event pop-up with the title filled in.
+   Double-click a day for the DAY POP-OUT: that whole day, big, with
+   ◀ ▶ to step through days. (A double click never also opens the
+   mini pop-up: a single click waits a moment to be sure it's single.)
+
    On a phone the grid shows small dots instead of titles; tap a day
    to see its list.
    ===================================================================== */
-import { $, el, icon, parseDay, dayKey, todayKey, fmtDay, dueStatus, popButton } from "./utils.js";
+import { app, $, el, icon, parseDay, dayKey, todayKey, fmtDay, dueStatus, popButton, toast } from "./utils.js";
 import { state } from "./store.js";
 import { isCardDone, bucketById, createCard, boardChanged } from "./board.js";
-import { openEditor } from "./editor.js";
+import { openEditor, trapFocus } from "./editor.js";
 import { addNote, catById, allCats, focusNote } from "./notes.js";
 import { allCategories } from "./cats.js";
-import { eventsOnDay, eventColor, eventTimeLabel, eventSpanLabel, openEvent } from "./events.js";
+import { eventsOnDay, eventColor, eventTimeLabel, eventSpanLabel, openEvent, quickAddEvent } from "./events.js";
 import { save } from "./store.js";
 
 const MAX_CHIPS = 3;   // per day cell, before "+2 more"
@@ -173,6 +180,8 @@ function openItem(it) {
 }
 
 /* ------------------------------------------------------------ drawing */
+export function hideCalendarExtras() { clearTimeout(singleTimer); closeDayQuick(); closeDayView(false); }
+
 export function renderCalendar() {
   // Keep the Titles / More details switch matching the saved choice (it can change on another device).
   const on = !!state.data.calDetails;
@@ -249,12 +258,13 @@ export function renderCalendar() {
       });
       if (items.length > MAX_CHIPS) { chips.appendChild(el("span", "mp-cal-more", "+" + (items.length - MAX_CHIPS) + " more")); }
       cell.appendChild(chips);
-      cell.addEventListener("click", () => pickDay(key, true));
+      cell.addEventListener("click", (e) => dayClick(key, e));
       row.appendChild(cell);
     }
     grid.appendChild(row);
   }
   renderDay();
+  renderDayView();
 }
 
 // The list under the grid for the picked day.
@@ -266,35 +276,10 @@ function renderDay() {
   ul.textContent = "";
   const items = itemsOn(cal.day, itemsByDay());
   if (!items.length) {
-    ul.appendChild(el("li", "mp-empty mp-empty-sm", "Nothing on this day" + (cal.showCards && cal.showNotes && cal.showEvents && !(state.data.calHide || []).length ? "." : " (some things are hidden by the filters above).")));
+    ul.appendChild(el("li", "mp-empty mp-empty-sm", "Nothing on this day" + (filtersOn() ? " (some things are hidden by the filters above)." : ".")));
   }
   const now = new Date();
-  items.forEach((it) => {
-    const li = el("li", "mp-item mp-cal-item is-" + it.kind + (it.done ? " is-done" : ""));
-    const c = chipColor(it);
-    if (c) { li.style.setProperty("--chip", c); }
-    const kind = el("span", "mp-cal-kind", ({ event: "EVENT", card: "CARD", note: "REMINDER" })[it.kind]);
-    li.appendChild(kind);
-    const main = el("div", "mp-item-main");
-    main.appendChild(el("span", "mp-item-text", label(it)));
-    let sub = "";
-    if (it.kind === "event") {
-      const e = it.event;
-      sub = [eventTimeLabel(e, cal.day), eventSpanLabel(e), e.location, e.cat].filter(Boolean).join(" · ") +
-        (e.desc ? " · " + e.desc.slice(0, 80) + (e.desc.length > 80 ? "…" : "") : "");
-    } else if (it.kind === "card") {
-      const k = bucketById(it.card.bucket);
-      sub = "In " + (k ? k.name : "?") + (it.done ? " (done)" : "");
-      const st = it.done ? null : dueStatus(it.card.due, now);
-      if (st) { sub += " · " + st.label; }
-    } else {
-      sub = catById(it.note.cat).name + (it.note.body ? " · " + it.note.body.slice(0, 80) + (it.note.body.length > 80 ? "…" : "") : "");
-    }
-    main.appendChild(el("span", "mp-small mp-muted", sub));
-    li.appendChild(main);
-    li.appendChild(popButton(it.kind === "note" ? "Show" : "Open", "mp-btn mp-btn-sm", () => openItem(it)));
-    ul.appendChild(li);
-  });
+  items.forEach((it) => ul.appendChild(dayRow(it, cal.day, now, openItem)));
 
   // Quick add for this day.
   const form = el("form", "mp-add mp-cal-quick");
@@ -325,6 +310,37 @@ function renderDay() {
   ul.appendChild(li);
 }
 
+// One row of a day's list (used under the grid and in the day pop-out).
+// onOpen(it) runs when you press its Open / Show button. full = show the whole description
+// (the day pop-out has room for it; the list under the grid cuts it at 80 letters).
+function dayRow(it, key, now, onOpen, full) {
+  const cut = (t) => (full || t.length <= 80 ? t : t.slice(0, 80) + "…");
+  const li = el("li", "mp-item mp-cal-item is-" + it.kind + (it.done ? " is-done" : ""));
+  const c = chipColor(it);
+  if (c) { li.style.setProperty("--chip", c); }
+  const kind = el("span", "mp-cal-kind", ({ event: "EVENT", card: "CARD", note: "REMINDER" })[it.kind]);
+  li.appendChild(kind);
+  const main = el("div", "mp-item-main");
+  main.appendChild(el("span", "mp-item-text", label(it)));
+  let sub = "";
+  if (it.kind === "event") {
+    const e = it.event;
+    sub = [eventTimeLabel(e, key), eventSpanLabel(e), e.location, e.cat].filter(Boolean).join(" · ") +
+      (e.desc ? " · " + cut(e.desc) : "");
+  } else if (it.kind === "card") {
+    const k = bucketById(it.card.bucket);
+    sub = "In " + (k ? k.name : "?") + (it.done ? " (done)" : "");
+    const st = it.done ? null : dueStatus(it.card.due, now);
+    if (st) { sub += " · " + st.label; }
+  } else {
+    sub = catById(it.note.cat).name + (it.note.body ? " · " + cut(it.note.body) : "");
+  }
+  main.appendChild(el("span", "mp-small mp-muted", sub));
+  li.appendChild(main);
+  li.appendChild(popButton(it.kind === "note" ? "Show" : "Open", "mp-btn mp-btn-sm", () => onOpen(it)));
+  return li;
+}
+
 // The extra line a bubble shows with "More details" on.
 function detailText(it, key) {
   if (it.kind === "event") { return [eventTimeLabel(it.event, key), it.event.location].filter(Boolean).join(" · "); }
@@ -343,6 +359,136 @@ function setDetails(on) {
   renderCalendar();
 }
 
+/* ------------------------------------------------------------ click = quick add, double click = day pop-out */
+// A click picks the day right away. The mini pop-up waits 280 ms: if a second click on the
+// same day comes in that time, it's a DOUBLE click → the day pop-out instead (no mini pop-up).
+// (Counted by hand instead of the browser's "dblclick", because phones don't reliably send that,
+// and the first click redraws the grid, so the second click lands on a brand-new cell.)
+const DOUBLE_MS = 280;
+let lastTap = { key: "", at: 0 };
+let singleTimer = 0;
+function dayClick(key, e) {
+  const now = Date.now();
+  const twice = lastTap.key === key && now - lastTap.at < DOUBLE_MS;
+  clearTimeout(singleTimer);
+  closeDayQuick();
+  if (twice) {
+    lastTap = { key: "", at: 0 };
+    openDayView(key);
+    return;
+  }
+  lastTap = { key, at: now };
+  pickDay(key, true);
+  const x = e.clientX, y = e.clientY;
+  singleTimer = setTimeout(() => { if (state.view === "calendar") { openDayQuick(key, x, y); } }, DOUBLE_MS);
+}
+
+// The mini pop-up: a title box + Add / More details… / ✕, placed where you clicked
+// (nudged to stay on screen). It lives in the app's main box (where the theme's colors and fonts
+// apply), not inside the grid, so redrawing the grid doesn't remove it.
+function openDayQuick(key, x, y) {
+  closeDayQuick();
+  const d = parseDay(key);
+  const box = el("div", "mp-cal-qpop");
+  box.id = "mp-cal-qpop";
+  box.setAttribute("role", "dialog");
+  box.setAttribute("aria-label", "Add an event on " + fmtDay(d, true));
+  box.appendChild(el("div", "mp-cal-qpop-when", "New event · " + d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })));
+  const input = el("input", "mp-input");
+  input.placeholder = "Add a title…";
+  input.maxLength = 80;
+  input.setAttribute("aria-label", "New event title");
+  const row = el("div", "mp-cal-qpop-row");
+  const add = popButton("Add", "mp-btn mp-btn-primary mp-btn-sm", () => go());
+  const more = popButton("More details…", "mp-btn mp-btn-sm", () => {
+    const title = input.value.trim();
+    closeDayQuick();
+    openEvent(null, { start: key, title });
+  });
+  const x2 = popButton("✕", "mp-btn mp-btn-ghost mp-btn-sm", () => closeDayQuick(true));
+  x2.setAttribute("aria-label", "Cancel");
+  row.append(add, more, x2);
+  box.append(input, row);
+  app.appendChild(box);
+
+  // Place it just below-right of the click, then pull it back inside the window if it sticks out.
+  const r = box.getBoundingClientRect();
+  const left = Math.max(8, Math.min(x - 20, window.innerWidth - r.width - 8));
+  const top = y + 12 + r.height > window.innerHeight - 8 ? Math.max(8, y - r.height - 12) : y + 12;
+  box.style.left = left + "px";
+  box.style.top = top + "px";
+
+  function go() {
+    const title = input.value.replace(/\s+/g, " ").trim();
+    if (!title) { input.focus(); input.classList.add("is-invalid"); setTimeout(() => input.classList.remove("is-invalid"), 400); return; }
+    const ev = quickAddEvent(key, title);
+    if (!ev) { return; }
+    closeDayQuick(true);
+    // If your category filter hides events with no category, say so (otherwise it looks like nothing happened).
+    toast("Added “" + title + "” ✓" + (catShown("") && cal.showEvents ? "" : " (hidden by your calendar filters)"));
+  }
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); go(); }
+    if (e.key === "Escape") { e.preventDefault(); closeDayQuick(true); }
+  });
+  input.focus();
+  // A click anywhere else closes it (after this click has finished).
+  setTimeout(() => document.addEventListener("pointerdown", outside, true), 0);
+}
+function outside(e) { const box = $("mp-cal-qpop"); if (box && !box.contains(e.target)) { closeDayQuick(); } }
+// backToDay = put keyboard focus back on the picked day (after Add / ✕ / Escape).
+function closeDayQuick(backToDay) {
+  document.removeEventListener("pointerdown", outside, true);
+  const box = $("mp-cal-qpop");
+  if (box) { box.remove(); }
+  if (backToDay) { const c = $("mp-cal-grid").querySelector('[data-day="' + cal.day + '"]'); if (c) { c.focus({ preventScroll: true }); } }
+}
+
+/* ------------------------------------------------------------ the day pop-out */
+let dayView = { key: "", returnFocus: null };
+function openDayView(key) {
+  closeDayQuick();
+  dayView.key = key;
+  dayView.returnFocus = document.activeElement;
+  $("mp-dayview").hidden = false;
+  document.body.classList.add("mp-noscroll");
+  renderDayView();
+  $("mp-dayview-x").focus();
+}
+function renderDayView() {
+  if ($("mp-dayview").hidden) { return; }
+  const key = dayView.key;
+  const d = parseDay(key);
+  $("mp-dayview-title").textContent = (key === todayKey() ? "Today · " : "") + d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
+  const ul = $("mp-dayview-list");
+  ul.textContent = "";
+  const items = itemsOn(key, itemsByDay());
+  if (!items.length) {
+    ul.appendChild(el("li", "mp-empty", "Nothing on this day yet" + (filtersOn() ? " (some things may be hidden by your calendar filters)." : ".")));
+  }
+  // Opening something closes the pop-out first (the editor opens on top of the calendar).
+  const now = new Date();
+  items.forEach((it) => ul.appendChild(dayRow(it, key, now, (x) => { closeDayView(false); openItem(x); }, true)));
+}
+function closeDayView(restoreFocus = true) {
+  if ($("mp-dayview").hidden) { return; }
+  $("mp-dayview").hidden = true;
+  document.body.classList.remove("mp-noscroll");
+  if (restoreFocus) {
+    const c = $("mp-cal-grid").querySelector('[data-day="' + cal.day + '"]');
+    if (c) { c.focus({ preventScroll: true }); }
+  }
+}
+// ◀ ▶ in the pop-out: step a day (the calendar behind follows along).
+function stepDayView(n) {
+  const d = parseDay(dayView.key);
+  d.setDate(d.getDate() + n);
+  dayView.key = dayKey(d);
+  pickDay(dayView.key, false);
+  renderDayView();
+}
+const filtersOn = () => !(cal.showCards && cal.showNotes && cal.showEvents && !(state.data.calHide || []).length);
+
 function pickDay(key, focusCell) {
   cal.day = key;
   const d = parseDay(key);
@@ -352,6 +498,7 @@ function pickDay(key, focusCell) {
 }
 
 function shiftMonth(n) {
+  closeDayQuick();
   cal.month = new Date(cal.month.getFullYear(), cal.month.getMonth() + n, 1);
   // Keep the picked day in the shown month (same day number, or the month's last day).
   const old = parseDay(cal.day);
@@ -368,6 +515,17 @@ export function wireCalendar() {
   $("mp-cal-show-notes").addEventListener("change", (e) => { cal.showNotes = e.target.checked; renderCalendar(); });
   $("mp-cal-show-events").addEventListener("change", (e) => { cal.showEvents = e.target.checked; renderCalendar(); });
   $("mp-cal-cat-btn").addEventListener("click", () => toggleCatList());
+  // Day pop-out buttons. (Opening the event/card editor closes the pop-out first.)
+  $("mp-dayview-x").addEventListener("click", () => closeDayView());
+  $("mp-dayview-backdrop").addEventListener("click", () => closeDayView());
+  $("mp-dayview-prev").addEventListener("click", () => stepDayView(-1));
+  $("mp-dayview-next").addEventListener("click", () => stepDayView(1));
+  $("mp-dayview-event").addEventListener("click", () => { const k = dayView.key; closeDayView(false); openEvent(null, { start: k }); });
+  $("mp-dayview-card").addEventListener("click", () => { const k = dayView.key; closeDayView(false); openEditor(null, { due: k }); });
+  $("mp-dayview").addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); closeDayView(); }
+    else if (e.key === "Tab") { trapFocus(e, "#mp-dayview .mp-modal-box"); }
+  });
   // Escape closes the tick list and puts you back on its button.
   $("mp-cal-cats").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); toggleCatList(false); $("mp-cal-cat-btn").focus(); } });
   $("mp-cal-detail-off").addEventListener("click", () => setDetails(false));

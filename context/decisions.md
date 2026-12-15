@@ -47,3 +47,4 @@ Part of the MyPlanner context. Newest first.
 - **2026-12-14 · Screens:** Home (greeting, to-dos, reminders), Board, Calendar, switched by a top tab bar (desktop) or bottom tab bar (phone).
 
 - **2026-12-15 Calendar category filter** saves the HIDDEN categories (`calHide`), not the shown ones, so a category you make later shows up without re-ticking. Reminders have their own sticky-note categories; the filter joins them with the to-do/card/event categories by name instead of keeping two lists.
+- **2026-12-15 Calendar day clicks**: single click = quick add, double click = day pop-out (Ali). The single click waits 280 ms before opening its pop-up so a double click never triggers both; picking the day itself happens at once.

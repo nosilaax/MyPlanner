@@ -30,6 +30,7 @@ import { initWorld, startWorld, goHome } from "./world.js";
 import { miniRect, miniOnView, miniLand, miniRefresh } from "./minime.js";
 import { renderMind, wireMind, hideMind } from "./mindmap.js";
 import { wireGcal } from "./gcal.js";
+import { wireCleanup } from "./cleanup.js";
 
 const VIEWS = ["home", "board", "calendar", "mind"];
 
@@ -91,8 +92,9 @@ function boot() {
   wireCalendar();
   wireEvents();
   wireMind();
-  // Google Calendar import: when its events change, redraw the screens that show events.
+  // Google Calendar import: after an import, redraw the screens that show events.
   wireGcal(() => { renderTimeline(); if (state.view === "calendar") { renderCalendar(); } });
+  wireCleanup(["mp-cal-clean", "mp-set-clean"]);
   wireSettings(() => { greet(); miniRefresh(); }, miniRefresh);
   // Your pixel world (character creator + home). afterWorld runs when you walk into the planner.
   initWorld(afterWorld);

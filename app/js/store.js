@@ -109,7 +109,8 @@ export function emptyData() {
     board: { buckets: starterBuckets(), cards: [] },
     events: [], calDetails: false,
     avatar: null, homeStart: true, miniMe: true, themeSprites: true,
-    mindmap: { nodes: [], links: [] }
+    mindmap: { nodes: [], links: [] },
+    gcalSeen: [], gcalLast: null
   };
 }
 
@@ -145,6 +146,10 @@ export function normalize(d) {
   out.miniMe = d.miniMe !== false;                 // the little you walking in the planner's header
   out.themeSprites = d.themeSprites !== false;     // character themes' wandering characters (roamers.js)
   out.mindmap = normMind(d.mindmap);
+  // Google import (gcal.js): ids of every Google event ever imported (so "Import again" skips them),
+  // and when the last import was.
+  out.gcalSeen = (Array.isArray(d.gcalSeen) ? d.gcalSeen : []).filter((g) => typeof g === "string" && g).slice(-10000);
+  out.gcalLast = d.gcalLast && typeof d.gcalLast.at === "number" ? { at: d.gcalLast.at, added: Number(d.gcalLast.added) || 0 } : null;
   return out;
 }
 
@@ -254,6 +259,7 @@ function normEvents(list) {
       location: str(e.location, 200).trim(),
       cat: str(e.cat, 120).trim(),
       color: isHex(e.color) ? e.color.toLowerCase() : "",
+      gid: str(e.gid, 300),   // Google Calendar id if it was imported from Google (gcal.js), else ""
       created: typeof e.created === "number" ? e.created : Date.now(),
       updated: typeof e.updated === "number" ? e.updated : Date.now()
     });

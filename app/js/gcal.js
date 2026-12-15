@@ -1,77 +1,32 @@
 /* =====================================================================
-   gcal.js — GOOGLE CALENDAR IMPORT (read-only), Settings › Connections.
+   gcal.js — IMPORT FROM GOOGLE CALENDAR (Settings › Connections).
 
-   HOW IT WORKS
-   1. You press "Connect Google Calendar". Google's own sign-in pop-up
+   It's a one-time COPY, not a live link (Ali, 2026-12-15):
+   1. You press "Import from Google Calendar". Google's own sign-in pop-up
       (Google Identity Services, loaded from accounts.google.com) asks you
       to pick your Google account and allow "see your calendars".
-   2. Google hands this page a short-lived ACCESS TOKEN (about 1 hour).
-      There is no password or secret involved: the app only knows the
-      public Client ID from js/google-config.js.
-   3. We ask Google's Calendar API for your calendars, then each calendar's
-      events from 1 month ago to 6 months ahead, and turn them into the same
-      shape as MyPlanner events (with external: true, so they're read-only).
-   4. They're kept on THIS DEVICE only (localStorage "myplanner.gcal"), not
-      in your synced planner: each device connects to Google by itself.
-      Signing out of MyPlanner clears them (sync.js calls gcalForget).
-   5. When the app opens (and every 15 minutes) we update them if the hour-long
-      token is still good. After that, the Calendar shows "Update" — one tap
-      (Google needs a tap to open its pop-up) gets fresh events.
-
-   GOOGLE "TESTING" MODE (fewer than 100 testers): Google asks each person to
-   approve again every 7 days. That's Google's rule, not the app's.
+   2. Google hands this page a short-lived access token. No password or
+      secret: the app only knows the public Client ID in js/google-config.js.
+   3. We read your calendars' events (1 month back to 12 months ahead) and
+      show "Found 57 events · 12 already imported" so you can confirm.
+   4. "Import" copies them into YOUR planner as normal events: edit them,
+      delete them, they sync to your other devices like everything else.
+      The token is handed back to Google right away (revoke): nothing
+      stays connected.
+   5. "Import again" later skips every event that was imported before
+      (state.data.gcalSeen remembers their Google ids), even ones you
+      deleted, so nothing comes back twice. Deleting here never touches Google.
    ===================================================================== */
-import { $, toast, dayKey } from "./utils.js";
+import { $, toast, dayKey, uid } from "./utils.js";
+import { state, save, MAX_EVENTS } from "./store.js";
 
-const LS_GCAL = "myplanner.gcal";        // { events, calendars, updated, connected }
-const SS_TOKEN = "myplanner.gcal.token"; // { token, expires } — sessionStorage, gone when the app closes
 const SCOPE = "https://www.googleapis.com/auth/calendar.readonly";
 const API = "https://www.googleapis.com/calendar/v3";
-const MAX_EVENTS = 3000;
 
 let clientId = "";
-let tokenClient = null;
-let cache = readCache();
 let busy = false;
-let onChange = () => {};      // set by wireGcal: redraw calendar + timeline
-
-/* ------------------------------------------------------------ saved stuff */
-function readCache() {
-  try {
-    const c = JSON.parse(localStorage.getItem(LS_GCAL) || "null");
-    if (c && Array.isArray(c.events)) { return c; }
-  } catch (e) { /* broken = start fresh */ }
-  return { events: [], calendars: [], updated: 0, connected: false };
-}
-function writeCache() { try { localStorage.setItem(LS_GCAL, JSON.stringify(cache)); } catch (e) { /* storage full: keep in memory */ } }
-function getToken() {
-  try { const t = JSON.parse(sessionStorage.getItem(SS_TOKEN) || "null"); if (t && t.expires > Date.now() + 60000) { return t.token; } } catch (e) { /* none */ }
-  return "";
-}
-function setToken(token, seconds) {
-  try { sessionStorage.setItem(SS_TOKEN, JSON.stringify({ token, expires: Date.now() + (seconds || 3600) * 1000 })); } catch (e) { /* fine */ }
-}
-
-/* ------------------------------------------------------------ for the calendar + timeline */
-// Google events that touch a day ("YYYY-MM-DD"), in the same shape as MyPlanner events.
-export function gcalEventsOnDay(key) {
-  if (!cache.connected) { return []; }
-  return cache.events.filter((e) => e.start <= key && e.end >= key);
-}
-export function isGcalConnected() { return !!cache.connected; }
-
-// Opening a Google event: it's read-only here, so open it in Google Calendar.
-export function openGcalEvent(e) {
-  if (e.link) { window.open(e.link, "_blank", "noopener"); }
-  else { toast("This event comes from Google Calendar. Change it there."); }
-}
-
-// Called on sign-out: Google events (and the token) leave this device too.
-export function gcalForget() {
-  cache = { events: [], calendars: [], updated: 0, connected: false };
-  try { localStorage.removeItem(LS_GCAL); sessionStorage.removeItem(SS_TOKEN); } catch (e) { /* ignore */ }
-  renderPanel();
-}
+let found = null;              // the events read from Google, waiting for "Import" (or null)
+let onChange = () => {};       // set by wireGcal: redraw the calendar + timeline
 
 /* ------------------------------------------------------------ Google sign-in */
 // Loads Google's sign-in library once (only when you actually use this feature).
@@ -96,11 +51,10 @@ async function loadClientId() {
   return clientId;
 }
 
-// Opens Google's pop-up and resolves with a token. MUST be called right from a tap/click.
-// firstTime = show the "allow access" screen; otherwise Google can skip straight through.
-function askGoogle(firstTime) {
+// Opens Google's pop-up and resolves with a token. Must run right after a tap/click.
+function askGoogle() {
   return new Promise((resolve, reject) => {
-    tokenClient = window.google.accounts.oauth2.initTokenClient({
+    const client = window.google.accounts.oauth2.initTokenClient({
       client_id: clientId,
       scope: SCOPE,
       callback: (res) => {
@@ -108,24 +62,27 @@ function askGoogle(firstTime) {
         if (window.google.accounts.oauth2.hasGrantedAllScopes && !window.google.accounts.oauth2.hasGrantedAllScopes(res, SCOPE)) {
           reject(new Error("Please tick the box that lets MyPlanner see your calendars.")); return;
         }
-        setToken(res.access_token, Number(res.expires_in) || 3600);
         resolve(res.access_token);
       },
       error_callback: (err) => reject(new Error(err && err.type === "popup_closed" ? "The Google window was closed." : "Google's window couldn't open (pop-ups blocked?)."))
     });
-    tokenClient.requestAccessToken({ prompt: firstTime ? "consent" : "" });
+    client.requestAccessToken();
   });
+}
+
+// We're done with Google: hand the token back so nothing stays connected.
+function letGo(token) {
+  try { if (token && window.google && window.google.accounts.oauth2.revoke) { window.google.accounts.oauth2.revoke(token, () => {}); } } catch (e) { /* fine */ }
 }
 
 /* ------------------------------------------------------------ reading the calendars */
 async function api(path, token) {
   const res = await fetch(API + path, { headers: { Authorization: "Bearer " + token } });
-  if (res.status === 401) { setToken("", 0); throw new Error("expired"); }
   if (!res.ok) { throw new Error("Google Calendar said no (" + res.status + ")."); }
   return res.json();
 }
 
-// One Google event → a MyPlanner-shaped event (read-only).
+// One Google event → a MyPlanner event (or null for cancelled ones).
 function convert(g, cal) {
   if (!g || g.status === "cancelled" || !g.start) { return null; }
   const pad = (n) => String(n).padStart(2, "0");
@@ -134,7 +91,7 @@ function convert(g, cal) {
     // All-day: Google's end date is the day AFTER the last day.
     allDay = true;
     start = g.start.date;
-    const last = new Date(g.end && g.end.date ? g.end.date + "T00:00:00" : g.start.date + "T00:00:00");
+    const last = new Date((g.end && g.end.date ? g.end.date : g.start.date) + "T00:00:00");
     if (g.end && g.end.date) { last.setDate(last.getDate() - 1); }
     end = dayKey(last) < start ? start : dayKey(last);
   } else {
@@ -147,113 +104,95 @@ function convert(g, cal) {
     if (end > start && endTime === "00:00") { const d = new Date(e); d.setDate(d.getDate() - 1); end = dayKey(d); endTime = "23:59"; }
   }
   return {
-    id: "g_" + cal.id + "_" + g.id, external: true, source: "google", calendar: cal.name,
-    title: (g.summary || "(busy)").slice(0, 200), desc: (g.description || "").slice(0, 2000), location: (g.location || "").slice(0, 200),
-    start, end, allDay, time, endTime, cat: "", color: cal.color || "#4285f4", link: g.htmlLink || ""
+    gid: (cal.id + "/" + g.id).slice(0, 300),     // remembered so "Import again" skips it
+    title: (g.summary || "(busy)").slice(0, 200), desc: (g.description || "").slice(0, 5000), location: (g.location || "").slice(0, 200),
+    start, end, allDay, time, endTime, cat: "", color: (cal.color || "").toLowerCase()
   };
 }
 
-async function fetchAll(token) {
+async function readGoogle(token) {
   const list = await api("/users/me/calendarList?minAccessRole=reader&maxResults=250", token);
   const cals = (list.items || []).filter((c) => !c.hidden && !c.deleted)
-    .map((c) => ({ id: c.id, name: c.summaryOverride || c.summary || "Calendar", color: c.backgroundColor || "#4285f4", primary: !!c.primary }));
+    .map((c) => ({ id: c.id, color: /^#[0-9a-f]{6}$/i.test(c.backgroundColor || "") ? c.backgroundColor : "" }));
   const from = new Date(); from.setMonth(from.getMonth() - 1); from.setDate(1); from.setHours(0, 0, 0, 0);
-  const to = new Date(); to.setMonth(to.getMonth() + 6);
-  const events = [];
+  const to = new Date(); to.setFullYear(to.getFullYear() + 1);
+  const out = [];
   for (const cal of cals) {
     let page = "";
     do {
       const q = "?singleEvents=true&orderBy=startTime&maxResults=2500&timeMin=" + encodeURIComponent(from.toISOString()) +
         "&timeMax=" + encodeURIComponent(to.toISOString()) + (page ? "&pageToken=" + encodeURIComponent(page) : "");
       const r = await api("/calendars/" + encodeURIComponent(cal.id) + "/events" + q, token);
-      (r.items || []).forEach((g) => { const e = convert(g, cal); if (e && events.length < MAX_EVENTS) { events.push(e); } });
+      (r.items || []).forEach((g) => { const e = convert(g, cal); if (e) { out.push(e); } });
       page = r.nextPageToken || "";
-    } while (page && events.length < MAX_EVENTS);
+    } while (page && out.length < MAX_EVENTS);
   }
-  cache = { events, calendars: cals.map((c) => ({ name: c.name, color: c.color })), updated: Date.now(), connected: true };
-  writeCache();
-  onChange();
-  renderPanel();
+  return out;
 }
 
-// From a tap: connect (first time) or update. Opens Google's pop-up only if the token ran out.
-export async function gcalConnect(firstTime) {
+/* ------------------------------------------------------------ the import */
+// Step 1 (from the button): sign in, read Google, show what was found.
+export async function gcalFind() {
   if (busy) { return; }
-  if (!(await loadClientId())) { toast("Google Calendar isn't set up yet: the Client ID goes in js/google-config.js.", "error"); return; }
-  busy = true; renderPanel();
+  if (!(await loadClientId())) { toast("Google import isn't set up yet: the Client ID goes in js/google-config.js.", "error"); return; }
+  busy = true; found = null; renderPanel();
+  let token = "";
   try {
     await loadGis();
-    let token = firstTime ? "" : getToken();
-    if (!token) { token = await askGoogle(firstTime); }
-    try { await fetchAll(token); }
-    catch (e) { if (e.message !== "expired") { throw e; } token = await askGoogle(false); await fetchAll(token); }
-    toast("Google Calendar updated ✓ (" + cache.events.length + " event" + (cache.events.length === 1 ? "" : "s") + ")");
+    token = await askGoogle();
+    found = await readGoogle(token);
   } catch (e) {
     toast(e.message || "Couldn't reach Google Calendar.", "error");
-  } finally { busy = false; renderPanel(); }
+  } finally { letGo(token); busy = false; renderPanel(); }
 }
 
-// No tap needed: updates only while the hour-long token is still good.
-export async function gcalQuietUpdate() {
-  if (!cache.connected || busy || !navigator.onLine) { return; }
-  const token = getToken();
-  if (!token) { renderPanel(); return; }
-  busy = true;
-  try { await fetchAll(token); } catch (e) { /* the Update button is there */ } finally { busy = false; renderPanel(); }
-}
-
-export function gcalDisconnect() {
-  const token = getToken();
-  if (token && window.google && window.google.accounts && window.google.accounts.oauth2) { try { window.google.accounts.oauth2.revoke(token, () => {}); } catch (e) { /* fine */ } }
-  gcalForget();
+// Step 2 ("Import"): copy the new ones into your planner.
+function importFound() {
+  if (!found) { return; }
+  const seen = new Set(state.data.gcalSeen);
+  const fresh = found.filter((e) => !seen.has(e.gid));
+  const room = Math.max(0, MAX_EVENTS - state.data.events.length);
+  const now = Date.now();
+  const adding = fresh.slice(0, room);
+  adding.forEach((e) => {
+    state.data.events.push(Object.assign({ id: "e_" + uid(), created: now, updated: now }, e));
+    state.data.gcalSeen.push(e.gid);
+  });
+  state.data.gcalLast = { at: now, added: adding.length };
+  found = null;
+  save();
   onChange();
-  toast("Google Calendar disconnected. Its events are gone from this device.");
+  renderPanel();
+  toast(adding.length ? "Imported " + adding.length + " event" + (adding.length === 1 ? "" : "s") + " from Google ✓" : "Nothing new to import.");
+  if (fresh.length > adding.length) { toast("Some events didn't fit (" + MAX_EVENTS + " events is the most). Delete some old ones and import again.", "error"); }
 }
 
-/* ------------------------------------------------------------ Settings › Connections + the Calendar's Update button */
-function ago(t) {
-  if (!t) { return "never"; }
-  const m = Math.round((Date.now() - t) / 60000);
-  if (m < 1) { return "just now"; }
-  if (m < 60) { return m + " min ago"; }
-  const h = Math.round(m / 60);
-  return h < 24 ? h + " h ago" : new Date(t).toLocaleDateString([], { month: "short", day: "numeric" });
-}
-
+/* ------------------------------------------------------------ Settings › Connections */
 export function renderPanel() {
   const status = $("mp-gcal-status");
   if (!status) { return; }
-  const on = cache.connected;
-  $("mp-gcal-connect").hidden = on;
-  $("mp-gcal-update").hidden = !on;
-  $("mp-gcal-off").hidden = !on;
-  $("mp-gcal-connect").disabled = busy;
-  $("mp-gcal-update").disabled = busy;
-  $("mp-gcal-update").textContent = busy ? "Updating…" : "⟳ Update now";
-  status.textContent = on
-    ? "Connected on this device · " + cache.events.length + " events from " + cache.calendars.length + " calendar" + (cache.calendars.length === 1 ? "" : "s") + " · updated " + ago(cache.updated) + (getToken() ? "" : " (tap Update for the newest)")
-    : "Bring your Google Calendar events into MyPlanner (read-only: MyPlanner can see them, not change them).";
-  // The Calendar screen's little "Google ⟳" button.
-  const calBtn = $("mp-cal-gcal");
-  if (calBtn) {
-    calBtn.hidden = !on;
-    calBtn.disabled = busy;
-    calBtn.textContent = busy ? "Google…" : "⟳ Google";
-    calBtn.title = "Google Calendar updated " + ago(cache.updated) + ". Tap to update.";
-  }
+  const last = state.data.gcalLast;
+  $("mp-gcal-import").disabled = busy;
+  $("mp-gcal-import").textContent = busy ? "Reading Google…" : last ? "Import again" : "Import from Google Calendar";
+  if (found) {
+    const seen = new Set(state.data.gcalSeen);
+    const fresh = found.filter((e) => !seen.has(e.gid)).length;
+    $("mp-gcal-confirm-text").textContent = "Found " + found.length + " event" + (found.length === 1 ? "" : "s") +
+      (found.length - fresh ? " · " + (found.length - fresh) + " already imported before (skipped)" : "") + ". " +
+      (fresh ? "Import " + fresh + " into your planner?" : "Nothing new to import.");
+    $("mp-gcal-go").hidden = !fresh;
+    $("mp-gcal-go").textContent = "Import " + fresh;
+    $("mp-gcal-confirm").hidden = false;
+  } else { $("mp-gcal-confirm").hidden = true; }
+  status.textContent = last
+    ? "Last import " + new Date(last.at).toLocaleDateString([], { month: "short", day: "numeric" }) + ": " + last.added + " event" + (last.added === 1 ? "" : "s") + " added. Imported events are yours now: edit or delete them freely (Google isn't changed). Import again only brings in new ones."
+    : "Copy your Google Calendar events into MyPlanner. After that they're normal events you can edit or delete, and nothing stays connected to Google.";
 }
 
 export function wireGcal(redraw) {
   onChange = redraw || onChange;
-  $("mp-gcal-connect").addEventListener("click", () => gcalConnect(true));
-  $("mp-gcal-update").addEventListener("click", () => gcalConnect(false));
-  $("mp-gcal-off").addEventListener("click", gcalDisconnect);
-  const calBtn = $("mp-cal-gcal");
-  if (calBtn) { calBtn.addEventListener("click", () => gcalConnect(false)); }
+  $("mp-gcal-import").addEventListener("click", gcalFind);
+  $("mp-gcal-go").addEventListener("click", importFound);
+  $("mp-gcal-cancel").addEventListener("click", () => { found = null; renderPanel(); });
   renderPanel();
-  // Update when the app opens / comes back, and every 15 minutes (only while the token is good).
-  gcalQuietUpdate();
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { gcalQuietUpdate(); } });
-  setInterval(gcalQuietUpdate, 15 * 60 * 1000);
-  setInterval(renderPanel, 60 * 1000);   // keeps "updated 5 min ago" fresh
 }

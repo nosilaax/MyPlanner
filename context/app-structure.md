@@ -31,7 +31,8 @@ Last verified: 2026-12-15 against the code in `app\` (sw.js v13).
 | `js/world.js` | Your pixel world after login: character creator, the yard (house, signs, walking), inside the house. Decides creator vs home vs straight to the planner |
 | `js/minime.js` | The little you in the planner: walks/emotes in the Welcome card and on top of the Board/Calendar cards, jumps on tab switch |
 | `js/mindmap.js` | Mind Map screen: head, thought balloons, physics (`PHYS` numbers at the top), dragging/panning, connect lines, add/edit pop-up, bottom action bar. `mindBusy()` tells sync to wait |
-| `js/gcal.js` | Google Calendar import (read-only): Google sign-in pop-up, Calendar API fetch, device cache `myplanner.gcal`, Settings › Connections panel, `gcalEventsOnDay` (merged into events.js `eventsOnDay`). Client ID in `js/google-config.js` |
+| `js/gcal.js` | Import from Google Calendar (one-time copy): Google sign-in pop-up, Calendar API read, "Found… Import?" confirm, adds normal events with `gid`, remembers ids in `gcalSeen`. Client ID in `js/google-config.js` |
+| `js/cleanup.js` | Clean up calendar: duplicate groups (name + description), all-events list with search, bulk delete |
 | `js/roamers.js` | Character themes: the pixel characters/creatures that wander along the bottom of the screen (theme's `roamers` list in themes.js; walking is CSS), their props and element effects, and the theme's scenery (`decor`: lanterns, mountains, emblem) |
 | `js/login.js` | The pixel login screen: loading / connect / sign in + new player / "LEVEL UP!" panes, tabs, animations, locks the app behind it |
 | `js/config.js` | Supabase Project URL + **publishable** key, published with the site (Ali pastes them; empty = the login screen asks). `config.example.js` is an old leftover, safe to delete |

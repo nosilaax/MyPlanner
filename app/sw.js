@@ -28,6 +28,7 @@ const APP_FILES = [
   "./js/main.js",
   "./js/mindmap.js",
   "./js/gcal.js",
+  "./js/cleanup.js",
   "./js/google-config.js",
   "./js/utils.js",
   "./js/store.js",

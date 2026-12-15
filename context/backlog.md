@@ -16,7 +16,7 @@ Part of the MyPlanner context. Ideas, not promises. Ali decides what's next.
 - [x] Host it so it can be installed on the phone: https://nosilaax.github.io/MyPlanner/ (2026-12-14).
 
 ## Ideas
-- Google Calendar: pick which calendars to show; two-way (add events to Google); background refresh with a server (Supabase Edge Function + refresh token) so it never needs a tap; publish the Google app (verification) to drop the 7-day re-approval.
+- Google Calendar import: pick which calendars to import; choose the date range; send MyPlanner events to Google (two-way).
 - Homie Hangs (visit friends' homes / hang out), decorating the inside of your house, planting the garden (e.g. as a reward for finished to-dos).
 - More character options (outfits) and a character name.
 - More character themes (original designs only).

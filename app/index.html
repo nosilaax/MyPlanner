@@ -436,7 +436,7 @@
             <button id="mp-cal-detail-off" class="mp-tab is-active" type="button" aria-pressed="true">Titles</button>
             <button id="mp-cal-detail-on" class="mp-tab" type="button" aria-pressed="false">More details</button>
           </div>
-          <button id="mp-cal-gcal" class="mp-btn mp-btn-sm" type="button" hidden>&#10227; Google</button>
+          <button id="mp-cal-clean" class="mp-btn mp-btn-sm" type="button" title="Find duplicate events and delete the ones you don't want">&#129529; Clean up</button>
           <button id="mp-cal-add-event" class="mp-btn mp-btn-sm mp-btn-primary" type="button">+ Event</button>
           <button id="mp-cal-prev" class="mp-btn mp-btn-sm" type="button" aria-label="Previous month">&#9664;</button>
           <button id="mp-cal-today" class="mp-btn mp-btn-sm" type="button">Today</button>
@@ -591,6 +591,34 @@
   </div>
 
   <!-- ===================================================== EVENT editor (js/events.js) -->
+  <!-- ===================================================== Clean up calendar (js/cleanup.js) -->
+  <div id="mp-clean-modal" class="mp-modal" hidden>
+    <div class="mp-modal-backdrop" id="mp-clean-backdrop"></div>
+    <div class="mp-modal-box mp-card mp-clean-box" role="dialog" aria-modal="true" aria-labelledby="mp-clean-heading">
+      <div class="mp-modal-head">
+        <h2 class="mp-h2" id="mp-clean-heading"><svg class="mp-icon"><use href="#px-cal"/></svg> Clean up calendar</h2>
+        <button type="button" class="mp-x mp-modal-x" id="mp-clean-x" aria-label="Close">&times;</button>
+      </div>
+      <div class="mp-modal-body">
+        <div class="mp-clean-tabs" role="tablist">
+          <button type="button" class="mp-btn mp-btn-sm mp-clean-tab" id="mp-clean-tab-dupes" role="tab">Possible duplicates</button>
+          <button type="button" class="mp-btn mp-btn-sm mp-clean-tab" id="mp-clean-tab-all" role="tab">All events</button>
+        </div>
+        <div id="mp-clean-tools" class="mp-clean-tools" hidden>
+          <input id="mp-clean-search" class="mp-input" placeholder="Search events…" aria-label="Search events">
+          <label class="mp-set-check mp-small"><input id="mp-clean-google" class="mp-check" type="checkbox"> Imported from Google only</label>
+        </div>
+        <ul id="mp-clean-list" class="mp-clean-list"></ul>
+      </div>
+      <div class="mp-clean-foot">
+        <span id="mp-clean-note" class="mp-small mp-muted" role="status"></span>
+        <button type="button" class="mp-btn mp-btn-sm mp-btn-ghost" id="mp-clean-none" hidden>Untick all</button>
+        <button type="button" class="mp-btn mp-btn-sm" id="mp-clean-close">Done</button>
+        <button type="button" class="mp-btn mp-btn-sm mp-btn-primary" id="mp-clean-delete" disabled>Delete selected (0)</button>
+      </div>
+    </div>
+  </div>
+
   <div id="mp-ev-modal" class="mp-modal" hidden>
     <div class="mp-modal-backdrop" id="mp-ev-backdrop"></div>
     <div class="mp-modal-box mp-card mp-ev-box" role="dialog" aria-modal="true" aria-labelledby="mp-ev-heading">
@@ -687,9 +715,16 @@
           <div class="mp-gcal-row"><span class="mp-gcal-logo" aria-hidden="true">G</span> <b>Google Calendar</b></div>
           <p id="mp-gcal-status" class="mp-small mp-muted mp-set-p"></p>
           <div class="mp-pop-row">
-            <button id="mp-gcal-connect" class="mp-btn mp-btn-sm mp-btn-primary" type="button">Connect Google Calendar</button>
-            <button id="mp-gcal-update" class="mp-btn mp-btn-sm mp-btn-primary" type="button" hidden>&#10227; Update now</button>
-            <button id="mp-gcal-off" class="mp-btn mp-btn-sm" type="button" hidden>Disconnect</button>
+            <button id="mp-gcal-import" class="mp-btn mp-btn-sm mp-btn-primary" type="button">Import from Google Calendar</button>
+            <button id="mp-set-clean" class="mp-btn mp-btn-sm" type="button">&#129529; Clean up calendar</button>
+          </div>
+          <!-- After reading Google: "Found 57 events… Import 45?" -->
+          <div id="mp-gcal-confirm" class="mp-pop-confirm" hidden>
+            <div id="mp-gcal-confirm-text"></div>
+            <div class="mp-pop-row">
+              <button id="mp-gcal-go" class="mp-btn mp-btn-sm mp-btn-primary" type="button">Import</button>
+              <button id="mp-gcal-cancel" class="mp-btn mp-btn-sm" type="button">Cancel</button>
+            </div>
           </div>
         </div>
         <div class="mp-field" id="mp-sync">

@@ -284,7 +284,9 @@ body { background: #fff; }
 /* tabs */
 .mp-tabs { display: inline-flex; background: var(--surface-2); border-radius: 999px; padding: 3px; border: 2px solid var(--border); }
 .mp-tab { border: 0; background: transparent; color: var(--muted); padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: 12px; cursor: pointer; }
-.mp-tab.is-active { background: var(--accent); color: var(--on-accent); box-shadow: 2px 2px 0 var(--pixel); }
+/* The selected pill sits dead-center in its track. (It used to have a 2px pixel shadow off to the
+   bottom-right, which made it look shifted; now the "pressed" edge is drawn INSIDE the pill.) */
+.mp-tab.is-active { background: var(--accent); color: var(--on-accent); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .18); }
 
 /* progress */
 .mp-progress { height: 14px; border-radius: 8px; background: var(--surface-2); border: 2px solid var(--border); overflow: hidden; }
@@ -691,7 +693,7 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
 .mp-nav-btn { display: inline-flex; align-items: center; gap: 7px; padding: 7px 16px; border-radius: 999px; font-weight: 700; font-size: 13px;
   color: var(--muted) !important; text-decoration: none; transition: background .15s; }
 .mp-nav-btn:hover { background: var(--surface-2); color: var(--accent-3) !important; }
-.mp-nav-btn.is-active { background: var(--accent); color: var(--on-accent) !important; box-shadow: 2px 2px 0 var(--pixel); }
+.mp-nav-btn.is-active { background: var(--accent); color: var(--on-accent) !important; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .18); }   /* inside edge = stays centered (see .mp-tab.is-active) */
 .mp-nav-btn .mp-icon, .mp-tabbar-btn .mp-icon { width: 14px; height: 14px; }
 .mp-nav-btn:focus-visible, .mp-tabbar-btn:focus-visible, .mp-stat:focus-visible, .mp-col-menu:focus-visible, .mp-cal-cell:focus-visible,
 .mp-cal-chip:focus-visible, .mp-box-kind-btn:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
@@ -721,16 +723,26 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
 .mp-col { scroll-snap-align: start; min-height: 180px; }
 .mp-col.has-color { border-top: 5px solid var(--col-c); }
 .mp-col.has-color .mp-col-dot { background: var(--col-c); }
-.mp-col.is-done-col .mp-col-dot { background: var(--accent-3); }
+/* Bucket header colors by stage (board.js decides the stage):
+   To Do = yellow-ish (the theme's 2nd accent), Doing = blue, Done = green.
+   A bucket you gave its own color keeps that color for the square. */
+#mp-app { --stage-todo: var(--accent-2); --stage-doing: #2f6fe4; --stage-done: #2a9d4b; }
+#mp-app[data-theme="primary-pop"] { --stage-doing: #1d4ed8; }
+.mp-col.is-todo-col:not(.has-color) .mp-col-dot  { background: var(--stage-todo); }
+.mp-col.is-doing-col:not(.has-color) .mp-col-dot { background: var(--stage-doing); }
+.mp-col.is-done-col:not(.has-color) .mp-col-dot  { background: var(--stage-done); }
 .mp-col-name { min-width: 0; flex: 1; }
 .mp-col-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mp-col-done { flex: none; font-size: 11px; color: var(--on-accent); background: var(--accent-3); border-radius: 4px; padding: 0 4px; line-height: 16px; }
+/* The badge after a bucket's name (✎ / ▶ / ✓). Same size and shape for all three. */
+.mp-col-badge { flex: none; display: inline-grid; place-items: center; width: 18px; height: 16px; font-size: 10px; line-height: 1;
+  color: #fff; border-radius: 4px; }
+.mp-col-badge.is-todo  { background: var(--stage-todo); color: #1b1f3b; }
+.mp-col-badge.is-doing { background: var(--stage-doing); font-size: 8px; }
+.mp-col-badge.is-done  { background: var(--stage-done); }
 .mp-col-menu { flex: none; width: 26px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; font-size: 16px; line-height: 1; }
 .mp-col-menu:hover, .mp-col-menu[aria-expanded="true"] { background: var(--surface); color: var(--accent-3); }
 .mp-col-body { position: relative; min-height: 40px; }
-.mp-col-add { margin-top: 10px; }
-.mp-col-add .mp-input { width: 100%; background: transparent; border-style: dashed; }
-.mp-col-add .mp-input:focus { background: var(--surface); border-style: solid; }
+
 
 /* cards */
 .mp-kcard { padding: 10px 12px 10px 14px; }
@@ -758,7 +770,7 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
 .mp-bucket-form .mp-add { margin: 0; }
 
 /* ------------------------------------------------------------- card editor extras */
-.mp-modal-box .mp-ed-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mp-modal-box .mp-ed-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .mp-ed-delete { margin-right: auto; color: #c4161c; }
 .mp-ed-delete:hover { color: #e5484d; }
 .mp-ed-todos { display: flex; flex-direction: column; gap: 8px; border: 2px solid var(--border); border-radius: 12px; padding: 10px; background: var(--surface); }
@@ -875,7 +887,7 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
   .mp-ed-form { max-height: 100dvh; min-height: 100dvh; }
   .mp-modal-foot { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
   .mp-modal-box .mp-ed-grid { grid-template-columns: 1fr 1fr; }
-  .mp-modal-box .mp-ed-grid .mp-field:last-child { grid-column: 1 / -1; }
+
   .mp-todo-pop, .mp-note-pop, .mp-bucket-pop { width: min(320px, calc(100vw - 24px)); }
   .mp-input { font-size: 16px; }   /* 16px+ stops iPhones from zooming in when you tap a text box */
   .mp-rte-area { font-size: 16px; }
@@ -1059,3 +1071,77 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
   .mp-login-logo { font-size: 18px; }
   .mp-win-body { padding: 12px; }
 }
+
+/* "+ New category…" box under a category picker (card editor, event editor) */
+.mp-cat-new { margin-top: 6px; }
+.mp-cat-new .mp-input { min-width: 0; }
+@media (max-width: 900px) { .mp-modal-box .mp-ed-grid { grid-template-columns: 1fr 1fr; } }
+
+/* ------------------------------------------------------------- board: red "+" per bucket, filters, category label */
+/* Red "+" on each bucket's header line (adds a card to that bucket). Fixed red on every theme. */
+.mp-col-plus { flex: none; width: 26px; height: 24px; padding: 0; display: grid; place-items: center; cursor: pointer;
+  background: #d62839; color: #fff; border: 2px solid #1b1f3b; border-radius: 7px; font: 800 16px/1 var(--font-body);
+  box-shadow: 2px 2px 0 #1b1f3b; }
+.mp-col-plus:hover { background: #b81f2f; }
+.mp-col-plus:active { transform: translate(2px, 2px); box-shadow: none; }
+.mp-col-plus:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
+#mp-app[data-theme^="classic"] .mp-col-plus, #mp-app[data-theme="slate"] .mp-col-plus { border-color: #b81f2f; box-shadow: none; }
+
+#mp-board-filter-btn.is-on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-3); }
+.mp-board-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 16px; padding: 12px; margin: 0 0 14px;
+  background: var(--surface-2); border: 2px dashed var(--border); border-radius: var(--radius-sm); }
+.mp-board-filters .mp-field { margin: 0; min-width: 150px; }
+.mp-flt-range { display: flex; align-items: center; gap: 6px; }
+.mp-flt-range .mp-input { width: 140px; flex: none; }
+#mp-flt-due-range { margin-top: 6px; }
+.mp-flt-clear { align-self: center; }
+
+/* A card's category, as a small colored label above its title */
+.mp-kcat { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 10px; font-weight: 800; letter-spacing: .3px; padding: 1px 7px; margin-bottom: 4px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent-3); border: 1px solid var(--border); }
+
+/* ------------------------------------------------------------- calendar events (events.js) */
+.mp-cal-detail .mp-tab { padding: 5px 10px; font-size: 11px; }
+.mp-cal-chip.is-event { background: color-mix(in srgb, var(--chip, var(--accent)) 22%, var(--surface)); font-weight: 700; }
+/* Multi-day events: square off the sides that continue into the next/previous day */
+.mp-cal-chip.is-span.is-cont { border-left-width: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -7px; padding-left: 9px; }
+.mp-cal-chip.is-span.is-more { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: -7px; }
+/* "More details": a second, smaller line in the bubble */
+.mp-cal-chip.has-extra { flex-wrap: wrap; row-gap: 0; }
+.mp-cal-chip-extra { flex-basis: 100%; font-size: 10px; font-weight: 500; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-cal-chip.is-note .mp-cal-chip-extra { color: #5b5560; }
+.mp-cal-item.is-event { border-left-color: var(--chip, var(--accent)); }
+
+/* event editor */
+.mp-ev-box { max-width: 620px; }
+.mp-ev-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 14px; }
+.mp-ev-grid-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
+.mp-ev-grid .mp-field[hidden] { display: none; }
+.mp-ev-allday { margin-top: -4px; }
+.mp-ev-desc { resize: vertical; min-height: 70px; font-family: inherit; }
+@media (max-width: 700px) {
+  .mp-ev-grid { grid-template-columns: 1fr 1fr; }
+  .mp-ev-grid-2 { grid-template-columns: 1fr; }
+}
+
+/* ------------------------------------------------------------- Home: today's timeline */
+.mp-timeline-card { margin-top: 0; }
+.mp-tl-date { font-family: var(--font-body); font-weight: 600; letter-spacing: 0; }
+.mp-tl-allday { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; }
+.mp-tl-allday-label { font-size: 10px; font-weight: 800; letter-spacing: .6px; color: var(--muted); margin-right: 4px; }
+.mp-tl-pill, .mp-tl-event { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; text-align: left; cursor: pointer;
+  font: inherit; color: var(--text); background: color-mix(in srgb, var(--chip, var(--accent)) 22%, var(--surface));
+  border: 0; border-left: 5px solid var(--chip, var(--accent)); border-radius: 8px; padding: 4px 10px; box-shadow: 2px 2px 0 var(--pixel); }
+.mp-tl-pill:hover, .mp-tl-event:hover { background: color-mix(in srgb, var(--chip, var(--accent)) 35%, var(--surface)); }
+.mp-tl-pill:focus-visible, .mp-tl-event:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
+.mp-tl-title { font-weight: 700; font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-tl-sub { font-size: 11px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The hour grid: one line per hour, events placed on top at their time */
+.mp-tl-grid { position: relative; margin: 6px 0 4px; }
+.mp-tl-hour { position: absolute; left: 0; right: 0; border-top: 2px dotted var(--border); }
+.mp-tl-hour-label { position: absolute; left: 0; top: -9px; width: 48px; font-size: 11px; font-weight: 700; color: var(--muted); background: var(--surface); }
+.mp-tl-event { position: absolute; overflow: hidden; justify-content: flex-start; }
+/* "Now": a red line with a pixel dot at the start */
+.mp-tl-now { position: absolute; left: 50px; right: 0; height: 0; border-top: 3px solid #d62839; z-index: 2; pointer-events: none; }
+.mp-tl-now::before { content: ""; position: absolute; left: -5px; top: -7px; width: 10px; height: 10px; background: #d62839; box-shadow: 1px 1px 0 var(--pixel); }

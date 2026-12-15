@@ -51,7 +51,7 @@ export function renderStats() {
     " due by " + todayKey();
 }
 
-// Little squares that fly out from `anchor` (a checkbox). Uses the container's color when it has one.
+// Little squares that fly out from `anchor` (a checkbox). Uses the category's color when it has one.
 export function confetti(anchor) {
   const a = anchor.getBoundingClientRect();
   const r = app.getBoundingClientRect();

@@ -22,20 +22,26 @@
      todos: {
        daily:  [to-do, ...],      the Today tab
        weekly: [to-do, ...],      the This Week tab
-       boxes:  [container, ...]   containers for both tabs (each says which tab it's in)
+       boxes:  [category, ...]   categories for both tabs (each says which tab it's in)
      },
        to-do      = { id, text, done, box, desc }        box "" = running list
-       container  = { id, list:"daily"|"weekly", kind:"custom"|"card", title, color, collapsed, card? }
-                    a "card" container is linked to a board card (card = the card's id)
+       category  = { id, list:"daily"|"weekly", kind:"custom"|"card", title, color, collapsed, card? }
+                    a "card" category is linked to a board card (card = the card's id)
      categories: [{ id, name, color }],                 YOUR sticky-note categories (built-ins aren't stored)
      reminders:  [{ id, text, body, created, due, cat, x, y }]   sticky notes
                     due = "YYYY-MM-DD" or "", x = 0..1 across the board, y = pixels down
      board: {
        buckets: [{ id, name, color, wip, done }],       columns, in order. done = "finished" bucket
-       cards:   [{ id, title, bucket, priority, due, tags, desc, notes, files, created, updated }]
+       cards:   [{ id, title, bucket, priority, due, tags, cat, desc, notes, files, created, updated }]
+                    cat = the NAME of a to-do category from Home ("" = none). See cats.js.
                     priority 0 none, 1 high, 2 medium, 3 low. desc/notes are (cleaned) HTML.
                     files = [{ id, name, size, type, date }]  (the bytes are in IndexedDB)
      },
+     events: [{ id, title, desc, start, end, allDay, time, endTime, location, cat, color, created, updated }]
+                    calendar events (events.js). start/end = "YYYY-MM-DD" (end >= start, so an
+                    event can span days). time/endTime = "HH:MM" ("" when allDay). cat = category
+                    name like cards. color = "#rrggbb" or "" (then the category's color is used).
+     calDetails: false            calendar bubbles show more than the title (time, place) when true
      updated: 1765700000000       when it was last saved (ms since 1970)
    }
    ===================================================================== */
@@ -51,6 +57,7 @@ export const MAX_NOTES = 300;
 export const MAX_CATS = 30;
 export const MAX_BUCKETS = 20;
 export const MAX_CARDS = 2000;
+export const MAX_EVENTS = 3000;
 
 // Sticky-note categories that always exist. Yours are added in state.data.categories.
 export const BUILTIN_CATS = [
@@ -92,7 +99,8 @@ export function emptyData() {
     version: DATA_VERSION, name: "", theme: null,
     todos: { daily: [], weekly: [], boxes: [] },
     categories: [], reminders: [],
-    board: { buckets: starterBuckets(), cards: [] }
+    board: { buckets: starterBuckets(), cards: [] },
+    events: [], calDetails: false
   };
 }
 
@@ -121,6 +129,8 @@ export function normalize(d) {
   out.reminders = (Array.isArray(d.reminders) ? d.reminders : []).map((r) => normNote(r, seen)).filter(Boolean).slice(0, MAX_NOTES);
   out.board = normBoard(d.board);
   out.todos = normTodos(d.todos, out.board);
+  out.events = normEvents(d.events);
+  out.calDetails = !!d.calDetails;
   return out;
 }
 
@@ -168,6 +178,7 @@ function normBoard(b) {
       priority: [0, 1, 2, 3].indexOf(c.priority) >= 0 ? c.priority : 0,
       due: parseDay(due) ? due : "",
       tags: (Array.isArray(c.tags) ? c.tags : []).filter((t) => typeof t === "string" && t.trim()).map((t) => t.trim().slice(0, 100)).slice(0, 30),
+      cat: str(c.cat, 120).trim(),
       desc: str(c.desc, 50000),
       notes: str(c.notes, 50000),
       files: (Array.isArray(c.files) ? c.files : []).filter((f) => f && typeof f.id === "string" && typeof f.name === "string")
@@ -180,6 +191,34 @@ function normBoard(b) {
   return { buckets, cards };
 }
 
+// Calendar events. Anything broken is dropped; a missing end date = same day as the start.
+const isTime = (t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t || "");
+function normEvents(list) {
+  const out = [], seen = {};
+  (Array.isArray(list) ? list : []).forEach((e) => {
+    if (!e || typeof e.id !== "string" || !e.id || seen[e.id] || out.length >= MAX_EVENTS) { return; }
+    const title = str(e.title, 200).trim();
+    const start = typeof e.start === "string" && parseDay(e.start) ? e.start.slice(0, 10) : "";
+    if (!title || !start) { return; }
+    let end = typeof e.end === "string" && parseDay(e.end) ? e.end.slice(0, 10) : start;
+    if (end < start) { end = start; }   // "YYYY-MM-DD" text sorts the same as the dates
+    const allDay = e.allDay !== false && !isTime(e.time) ? true : !!e.allDay;
+    seen[e.id] = true;
+    out.push({
+      id: e.id, title, desc: str(e.desc, 5000), start, end,
+      allDay,
+      time: allDay ? "" : (isTime(e.time) ? e.time : ""),
+      endTime: allDay ? "" : (isTime(e.endTime) ? e.endTime : ""),
+      location: str(e.location, 200).trim(),
+      cat: str(e.cat, 120).trim(),
+      color: isHex(e.color) ? e.color.toLowerCase() : "",
+      created: typeof e.created === "number" ? e.created : Date.now(),
+      updated: typeof e.updated === "number" ? e.updated : Date.now()
+    });
+  });
+  return out;
+}
+
 // Same rules as the work version's to-dos, minus the Azure DevOps bits.
 function normTodos(t, board) {
   t = t && typeof t === "object" ? t : {};
@@ -190,7 +229,7 @@ function normTodos(t, board) {
     const box = { id: b.id, list: b.list, kind: b.kind, title: str(b.title, 120).trim(),
       color: isHex(b.color) ? b.color.toLowerCase() : "", collapsed: !!b.collapsed };
     if (b.kind === "card") {
-      // One container per card per tab. (A deleted card's container is kept, greyed out, so its to-dos aren't lost.)
+      // One category per card per tab. (A deleted card's category is kept, greyed out, so its to-dos aren't lost.)
       if (typeof b.card !== "string" || !b.card || cardBoxes[b.list + ":" + b.card]) { return; }
       cardBoxes[b.list + ":" + b.card] = true;
       box.card = b.card;

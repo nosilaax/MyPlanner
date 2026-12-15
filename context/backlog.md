@@ -13,6 +13,9 @@ Part of the MyPlanner context. Ideas, not promises. Ali decides what's next.
 - [x] Host it so it can be installed on the phone: https://nosilaax.github.io/MyPlanner/ (2026-12-14).
 
 ## Ideas
+- Repeating events; reminders/notifications before an event.
+- Drag events on the timeline / calendar to change their time or day.
+- Saved board filters (e.g. "Groceries due this week").
 - "Forgot password?" on the login screen (Supabase sends a reset email; the app needs a "set a new password" step).
 - Optional "player name" on NEW PLAYER that fills in the greeting.
 - Smarter sync merge (per item, so offline edits on both devices both survive), and live updates (Supabase Realtime) instead of a 60 s check.

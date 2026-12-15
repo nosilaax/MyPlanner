@@ -2,6 +2,10 @@
 
 Part of the MyPlanner context. Newest first.
 
+- **2026-12-15 · One shared category list = Home's to-do categories.** Ali asked for a board "category" synced with the to-do list. Rather than a third list, cards and events store a category NAME from Home's "My own" to-do categories; new ones made from a card/event appear on Home. (Sticky-note categories stay separate.)
+- **2026-12-15 · Events are their own thing** (`state.data.events`), not cards: they have times, places and can span days. Calendar shows them first; Home shows today's on a timeline.
+- **2026-12-15 · Red "+" in each bucket header opens the card editor** for that bucket (replaced the quick-add box at the bottom, at Ali's request).
+
 - **2026-12-15 · Login screen in front of everything, accounts for friends.** Ali wanted a sign in / create account screen in the pixel style. Each account has its own planner (the existing one-row-per-user table + Row Level Security already keeps them private). Whether friends can make accounts is Supabase's "Allow new users to sign up" switch.
 - **2026-12-15 · Supabase URL + publishable key published in `js/config.js`** (Ali's choice; replaces the 2026-12-14 "typed per device" decision below). Without it, a friend couldn't create an account. The publishable key is designed to be public; RLS does the protecting. Ali pastes the values; Claude never writes the key anywhere. The app refuses a secret key in config.js too.
 - **2026-12-15 · "Stay signed in" = where the sign-in is kept.** Ticked: localStorage (stays). Unticked: sessionStorage (gone when the browser/app closes). Devices signed in before this change count as ticked.

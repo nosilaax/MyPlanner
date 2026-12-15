@@ -17,6 +17,7 @@ import { state, load, save, flush, hasPendingSave, askPersistentStorage, LS_DATA
 import { sweepOrphans } from "./files.js";
 import { applyTheme, wireThemeMenu, sprinkleStars, DEFAULT_THEME } from "./themes.js";
 import { initLogin } from "./login.js";
+import { wireEvents, renderTimeline, closeEvent } from "./events.js";
 import { greet, renderSubline, renderStats } from "./home.js";
 import { renderTodos, wireTodos, syncBoxTitles } from "./todos.js";
 import { renderNotes, layoutNotes, wireReminders, primeReminderAlerts } from "./notes.js";
@@ -41,7 +42,7 @@ function showView(view) {
     if (on) { a.setAttribute("aria-current", "page"); } else { a.removeAttribute("aria-current"); }
   });
   // Each screen is drawn when it's shown (hidden screens can't measure themselves).
-  if (view === "home") { renderTodos(); renderNotes(); }
+  if (view === "home") { renderTodos(); renderNotes(); renderTimeline(); }
   if (view === "board") { renderBoard(); }
   if (view === "calendar") { renderCalendar(); }
   document.title = "MyPlanner · " + view.charAt(0).toUpperCase() + view.slice(1);
@@ -49,6 +50,7 @@ function showView(view) {
 
 function route() {
   closeEditor(false);
+  closeEvent(false);
   const view = (location.hash || "#home").slice(1);
   showView(view === "todos" ? "home" : view);
   window.scrollTo(0, 0);
@@ -80,6 +82,7 @@ function boot() {
   wireBoard();
   wireEditor();
   wireCalendar();
+  wireEvents();
   wireSettings(() => greet());
 
   // Stat chips jump to their screen.

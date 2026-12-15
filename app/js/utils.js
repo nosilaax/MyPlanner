@@ -142,7 +142,7 @@ export function fmtSize(n) {
 }
 
 /* ------------------------------------------------------------ colors
-   Swatches offered in every color picker (categories, containers, buckets). */
+   Swatches offered in every color picker (sticky-note categories, to-do categories, buckets). */
 export const SWATCHES = ["#ffd1e8", "#ffd6b8", "#fff1a8", "#dcf5c4", "#c6f0ec", "#cfe6ff", "#e2d6ff", "#eeeeee"];
 
 // How bright a color is, 0 (black) to 1 (white), using the official accessibility (WCAG) formula.
@@ -169,7 +169,7 @@ function hslHex(h, s, l) {
 }
 
 // The same hue as `hex`, but darkened (light themes) or lightened (dark themes) until it stands
-// out enough to be seen. Pastel container colors would make invisible checkboxes otherwise.
+// out enough to be seen. Pastel category colors would make invisible checkboxes otherwise.
 export function strongFor(hex, dark) {
   const n = parseInt(hex.slice(1), 16);
   const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;

@@ -2,17 +2,17 @@
    todos.js — the To-Dos card on Home.
 
    Two tabs: Today (state.data.todos.daily) and This Week (.weekly).
-   Each tab has a "running list" plus any number of CONTAINERS:
-     - "My own" containers: just a named, colored group.
-     - "From a board card" containers: linked to a card on your board.
+   Each tab has a "running list" plus any number of CATEGORIES:
+     - "My own" categories: just a named, colored group.
+     - "From a board card" categories: linked to a card on your board.
        Its to-dos act as that card's checklist (the card shows "2/5"),
-       and the container's title follows the card's title.
-       If the card moves to a Done bucket or is deleted, the container
+       and the category's title follows the card's title.
+       If the card moves to a Done bucket or is deleted, the category
        greys out and can't take new to-dos (you can remove it).
 
    You can: add, check off (confetti!), edit (double-click or ⋮⋮ › Edit),
    add details, delete, drag to reorder/move (or ⋮⋮ › Move to on a phone),
-   collapse/color/rename/reorder/delete containers, and clear completed.
+   collapse/color/rename/reorder/delete categories, and clear completed.
 
    How drawing works: renderTodos() throws away the list's HTML and
    rebuilds it from state.data every time something changes. That's
@@ -24,11 +24,12 @@ import { state, save, MAX_BOXES } from "./store.js";
 import { renderStats, confetti } from "./home.js";
 import { findCard, isCardDone } from "./board.js";
 import { isDarkTheme } from "./themes.js";
+import { renameCategory, forgetCategory } from "./cats.js";
 
 const BOX_TITLE_MAX = 120;
 let tdrag = null;     // what's being dragged right now: { kind: "item" | "box", id, list }
 let editing = null;   // id of the to-do being edited inline (or null)
-// The one shared pop-over for "new container", "container options" and "to-do options".
+// The one shared pop-over for "new category", "category options" and "to-do options".
 let tpop = { mode: null, ctx: null, trigger: null, key: null, form: null, confirm: false };
 
 /* ------------------------------------------------------------ little lookups */
@@ -38,7 +39,7 @@ function itemsIn(list, boxId) { return state.data.todos[list].filter((t) => (t.b
 function todoById(list, id) { return state.data.todos[list].find((t) => t.id === id) || null; }
 export function isCardBox(b) { return !!b && b.kind === "card"; }
 
-// Why a card container is greyed out (or null if it's fine).
+// Why a card category is greyed out (or null if it's fine).
 function cardStatus(b) {
   if (!isCardBox(b)) { return null; }
   const card = findCard(b.card);
@@ -46,7 +47,7 @@ function cardStatus(b) {
   return isCardDone(card) ? "Card is done" : null;
 }
 
-// All to-dos (both tabs) that sit in a container linked to this card. Used for the card's "2/5" chip.
+// All to-dos (both tabs) that sit in a category linked to this card. Used for the card's "2/5" chip.
 export function cardTodos(cardId) {
   const boxIds = state.data.todos.boxes.filter((b) => isCardBox(b) && b.card === cardId).map((b) => b.id);
   const out = [];
@@ -56,7 +57,7 @@ export function cardTodos(cardId) {
 
 export function cardBoxIn(list, cardId) { return boxesFor(list).find((b) => isCardBox(b) && b.card === cardId) || null; }
 
-// Makes a container for a card (used by the card editor's "Add checklist" buttons). Returns the container.
+// Makes a category for a card (used by the card editor's "Add checklist" buttons). Returns the category.
 export function addCardBox(cardId, list) {
   const card = findCard(cardId);
   if (!card) { return null; }
@@ -70,7 +71,7 @@ export function addCardBox(cardId, list) {
   return box;
 }
 
-// Card containers show the card's current title. Call after a card is renamed.
+// Card categories show the card's current title. Call after a card is renamed.
 export function syncBoxTitles() {
   let changed = false;
   state.data.todos.boxes.forEach((b) => {
@@ -81,7 +82,7 @@ export function syncBoxTitles() {
   return changed;
 }
 
-// Board cards that could get a container in this tab (not done, not already used).
+// Board cards that could get a category in this tab (not done, not already used).
 function openCards(list) {
   const taken = {};
   boxesFor(list).forEach((b) => { if (isCardBox(b)) { taken[b.card] = true; } });
@@ -102,7 +103,7 @@ export function renderTodos(focusKey) {
   }
   const scroll = body.scrollTop;
 
-  // 2) Rebuild the running list and the containers.
+  // 2) Rebuild the running list and the categories.
   const list = state.list;
   const boxes = boxesFor(list);
   const ul = $("mp-todo-list");
@@ -111,7 +112,7 @@ export function renderTodos(focusKey) {
   $("mp-todo-unsorted").hidden = !boxes.length;
   if (!loose.length) {
     ul.appendChild(el("li", "mp-empty" + (boxes.length ? " mp-empty-sm" : ""), boxes.length
-      ? "Nothing unsorted. Drag a to-do here to take it out of a container."
+      ? "Nothing unsorted. Drag a to-do here to take it out of a category."
       : list === "daily" ? "Nothing on today's list yet. Add your first to-do!" : "Nothing planned for this week yet."));
   }
   loose.forEach((t) => ul.appendChild(todoRow(t)));
@@ -119,7 +120,7 @@ export function renderTodos(focusKey) {
   host.textContent = "";
   boxes.forEach((b) => host.appendChild(boxEl(b)));
 
-  // 3) Progress bar (counts every to-do in the tab, containers included).
+  // 3) Progress bar (counts every to-do in the tab, categories included).
   const all = state.data.todos[list];
   const done = all.filter((t) => t.done).length;
   const pct = all.length ? Math.round((done / all.length) * 100) : 0;
@@ -128,7 +129,7 @@ export function renderTodos(focusKey) {
     ? done + " of " + all.length + " done" + (pct === 100 ? " — level complete! ★" : "") : "";
   $("mp-todo-input").placeholder = list === "daily" ? "Add a to-do for today…" : "Add a to-do for this week…";
   $("mp-box-new").disabled = state.data.todos.boxes.length >= MAX_BOXES;
-  $("mp-box-new").title = $("mp-box-new").disabled ? "You've reached " + MAX_BOXES + " containers." : "Add a container";
+  $("mp-box-new").title = $("mp-box-new").disabled ? "You've reached " + MAX_BOXES + " categories." : "Add a category";
 
   // 4) Put the drafts, scroll position and focus back.
   Object.keys(drafts).forEach((k) => {
@@ -163,9 +164,9 @@ function boxEl(b) {
   const sec = el("section", "mp-box" + (b.collapsed ? " is-collapsed" : "") + (status ? " is-stale" : "") + (b.color ? " has-color" : ""));
   sec.setAttribute("data-box", b.id);
   sec.setAttribute("data-kind", b.kind);
-  sec.setAttribute("aria-label", (linked ? "Card container: " : "Container: ") + b.title);
+  sec.setAttribute("aria-label", (linked ? "Card category: " : "Category: ") + b.title);
   if (b.color) {
-    // CSS uses these to tint the rows, checkboxes and Add button in the container's color.
+    // CSS uses these to tint the rows, checkboxes and Add button in the category's color.
     const dark = isDarkTheme();
     const strong = strongFor(b.color, dark);
     sec.style.setProperty("--box-c", b.color);
@@ -181,7 +182,7 @@ function boxEl(b) {
   const grip = el("button", "mp-box-grip", "⋮⋮");
   grip.type = "button";
   grip.setAttribute("data-key", "boxgrip:" + b.id);
-  grip.setAttribute("aria-label", "Reorder container " + b.title + ". Use the up and down arrow keys.");
+  grip.setAttribute("aria-label", "Reorder category " + b.title + ". Use the up and down arrow keys.");
   grip.addEventListener("keydown", (e) => {
     if (e.key !== "ArrowUp" && e.key !== "ArrowDown") { return; }
     e.preventDefault();
@@ -230,7 +231,7 @@ function boxEl(b) {
   if (status) {
     const note = el("div", "mp-box-stale");
     note.appendChild(el("span", null, status + ". You can't add to it anymore."));
-    const rm = popButton("Remove container", "mp-link-btn", () => openTodoPop("box", b, rm, true));
+    const rm = popButton("Remove category", "mp-link-btn", () => openTodoPop("box", b, rm, true));
     rm.setAttribute("data-key", "boxstale:" + b.id);
     note.appendChild(rm);
     sec.appendChild(note);
@@ -442,7 +443,7 @@ function commitEdit(t, text, desc) {
   changed("check:" + t.id);
 }
 
-// Moves a to-do into container toBox ("" = running list), just before the to-do with id beforeId (or at the end).
+// Moves a to-do into category toBox ("" = running list), just before the to-do with id beforeId (or at the end).
 function moveTodo(t, toBox, beforeId) {
   const arr = state.data.todos[state.list];
   const to = boxById(toBox);
@@ -481,10 +482,11 @@ function moveBoxBefore(id, beforeId) {
   save();
 }
 
-// Deleting a container keeps its to-dos: they move to the running list.
+// Deleting a category keeps its to-dos: they move to the running list.
 function deleteBox(b) {
   state.data.todos.boxes = state.data.todos.boxes.filter((o) => o !== b);
   state.data.todos[b.list].forEach((t) => { if (t.box === b.id) { t.box = ""; } });
+  if (!isCardBox(b)) { forgetCategory(b.title); }   // cards/events drop it if no category has that name now
   closeTodoPop(false);
   changed();
   $("mp-box-new").focus();
@@ -557,7 +559,7 @@ function wireBoxReorder() {
   });
 }
 
-/* ------------------------------------------------------------ the pop-over (add container / container options / to-do options) */
+/* ------------------------------------------------------------ the pop-over (add category / category options / to-do options) */
 function openTodoPop(mode, ctx, trigger, confirm) {
   const p = $("mp-todo-pop");
   if (!p.hidden && tpop.mode === mode && tpop.ctx === ctx && !confirm) { closeTodoPop(true); return; }   // 2nd click closes it
@@ -592,8 +594,8 @@ function focusTodoPop(s) { const e = $("mp-todo-pop").querySelector(s); if (e) {
 
 function renderAddBoxPop(p) {
   const f = tpop.form;
-  p.setAttribute("aria-label", "Add a container");
-  p.appendChild(el("div", "mp-pop-title", "New container"));
+  p.setAttribute("aria-label", "Add a category");
+  p.appendChild(el("div", "mp-pop-title", "New category"));
   const seg = el("div", "mp-seg");
   [["custom", "My own"], ["card", "From a board card"]].forEach((o) => {
     const b = popButton(o[1], "", () => { f.kind = o[0]; renderTodoPop(); focusTodoPop(".mp-seg [aria-pressed=true]"); });
@@ -623,9 +625,9 @@ function renderAddBoxPop(p) {
   } else {
     field = el("input", "mp-input");
     field.maxLength = BOX_TITLE_MAX;
-    field.placeholder = "Container name (e.g. Groceries)";
+    field.placeholder = "Category name (e.g. Groceries)";
     field.value = f.title;
-    field.setAttribute("aria-label", "Container name");
+    field.setAttribute("aria-label", "Category name");
     field.addEventListener("input", () => { f.title = field.value; msg.textContent = ""; });
     form.appendChild(field);
   }
@@ -634,7 +636,7 @@ function renderAddBoxPop(p) {
   form.appendChild(msg);
   const actions = el("div", "mp-pop-actions");
   actions.appendChild(popButton("Cancel", "mp-link-btn", () => closeTodoPop(true)));
-  const submit = el("button", "mp-btn mp-btn-sm mp-btn-primary", "Add container");
+  const submit = el("button", "mp-btn mp-btn-sm mp-btn-primary", "Add category");
   submit.type = "submit";
   actions.appendChild(submit);
   form.appendChild(actions);
@@ -649,7 +651,7 @@ function renderAddBoxPop(p) {
     } else {
       box.title = f.title.trim();
       const clash = boxesFor(state.list).some((b) => b.title.toLowerCase() === box.title.toLowerCase());
-      if (!box.title || clash) { msg.textContent = box.title ? "You already have a container called that." : "Give it a name."; field.focus(); return; }
+      if (!box.title || clash) { msg.textContent = box.title ? "You already have a category called that." : "Give it a name."; field.focus(); return; }
     }
     state.data.todos.boxes.push(box);
     closeTodoPop(false);
@@ -660,7 +662,7 @@ function renderAddBoxPop(p) {
 
 function renderBoxPop(p, b) {
   const linked = isCardBox(b);
-  p.setAttribute("aria-label", "Container options");
+  p.setAttribute("aria-label", "Category options");
   p.appendChild(el("div", "mp-pop-title", b.title));
   if (tpop.form) {   // the "Rename" form
     const form = el("form", "mp-cat-form");
@@ -668,7 +670,7 @@ function renderBoxPop(p, b) {
     const input = el("input", "mp-input");
     input.maxLength = BOX_TITLE_MAX;
     input.value = tpop.form.title;
-    input.setAttribute("aria-label", "Container name");
+    input.setAttribute("aria-label", "Category name");
     const msg = el("div", "mp-pop-msg");
     msg.setAttribute("aria-live", "polite");
     input.addEventListener("input", () => { tpop.form.title = input.value; msg.textContent = ""; });
@@ -684,8 +686,11 @@ function renderBoxPop(p, b) {
       e.preventDefault();
       const n = tpop.form.title.trim();
       const clash = boxesFor(b.list).some((o) => o !== b && o.title.toLowerCase() === n.toLowerCase());
-      if (!n || clash) { msg.textContent = n ? "You already have a container called that." : "Give it a name."; input.focus(); return; }
+      if (!n || clash) { msg.textContent = n ? "You already have a category called that." : "Give it a name."; input.focus(); return; }
+      const oldName = b.title;
       b.title = n;
+      renameCategory(oldName, n);   // board cards + calendar events using the old name follow along
+      document.dispatchEvent(new CustomEvent("mp:board"));
       tpop.form = null;
       renderTodos();
       renderTodoPop();
@@ -712,7 +717,7 @@ function renderBoxPop(p, b) {
   if (tpop.confirm) {
     const n = itemsIn(b.list, b.id).length;
     const conf = el("div", "mp-pop-confirm");
-    conf.appendChild(el("div", null, (linked ? "Remove this container? " : "Delete “" + b.title + "”? ") +
+    conf.appendChild(el("div", null, (linked ? "Remove this category? " : "Delete “" + b.title + "”? ") +
       (n ? "Its " + n + " to-do" + (n === 1 ? "" : "s") + " move to the running list." : "")));
     const row = el("div", "mp-pop-row");
     row.appendChild(popButton(linked ? "Remove" : "Delete", "mp-btn mp-btn-sm mp-btn-danger", () => deleteBox(b)));
@@ -720,13 +725,13 @@ function renderBoxPop(p, b) {
     conf.appendChild(row);
     p.appendChild(conf);
   } else {
-    p.appendChild(popButton(linked ? "Remove container…" : "Delete container…", "mp-link-btn mp-pop-del", () => {
+    p.appendChild(popButton(linked ? "Remove category…" : "Delete category…", "mp-link-btn mp-pop-del", () => {
       tpop.confirm = true; tpop.form = null; renderTodoPop(); focusTodoPop(".mp-pop-confirm button");
     }));
   }
 }
 
-// ⋮⋮ on a to-do: Edit, Move to (another container), or move to the other tab.
+// ⋮⋮ on a to-do: Edit, Move to (another category), or move to the other tab.
 function renderItemPop(p, t) {
   p.setAttribute("aria-label", "To-do options");
   p.appendChild(el("div", "mp-pop-title mp-pop-title-sm", t.text));
@@ -814,7 +819,7 @@ export function toggleTodoById(id, done) {
   changed();
 }
 
-// Used when a card is deleted (nothing to do: its containers grey out) or renamed (titles follow).
+// Used when a card is deleted (nothing to do: its categories grey out) or renamed (titles follow).
 export function afterCardsChanged() {
   syncBoxTitles();
   renderTodos();

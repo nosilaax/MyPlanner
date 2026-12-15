@@ -2,9 +2,13 @@
    calendar.js — the Calendar screen.
 
    A month grid (weeks start on Sunday) showing:
+     - EVENTS (events.js), on every day they span  (open the event editor)
      - board cards that have a due date  (open the card editor on click)
      - sticky-note reminders with a bell date (jump to the note on Home)
-   The checkboxes at the top hide/show each kind.
+   The checkboxes at the top hide/show each kind. "Titles / More details"
+   picks what the bubbles show: just the title, or also the time, place
+   and category (saved as state.data.calDetails, so it follows you).
+   "+ Event" opens the event editor.
 
    Pick a day to see everything on it in the list below the grid, and
    to add something for that day:
@@ -20,9 +24,11 @@ import { state } from "./store.js";
 import { isCardDone, bucketById, createCard, boardChanged } from "./board.js";
 import { openEditor } from "./editor.js";
 import { addNote, catById, focusNote } from "./notes.js";
+import { eventsOnDay, eventColor, eventTimeLabel, eventSpanLabel, openEvent } from "./events.js";
+import { save } from "./store.js";
 
 const MAX_CHIPS = 3;   // per day cell, before "+2 more"
-const cal = { month: null, day: todayKey(), showCards: true, showNotes: true };   // month = first day of the shown month
+const cal = { month: null, day: todayKey(), showCards: true, showNotes: true, showEvents: true };   // month = first day of the shown month
 
 // Everything with a date, grouped by "YYYY-MM-DD".
 function itemsByDay() {
@@ -39,15 +45,23 @@ function itemsByDay() {
     (a.done ? 1 : 0) - (b.done ? 1 : 0) || (a.kind === b.kind ? 0 : a.kind === "card" ? -1 : 1) || label(a).localeCompare(label(b))));
   return map;
 }
-const label = (it) => (it.kind === "card" ? it.card.title : it.note.text || "Untitled note");
+const label = (it) => (it.kind === "event" ? it.event.title : it.kind === "card" ? it.card.title : it.note.text || "Untitled note");
+
+// Everything on one day: events first (in time order), then cards and reminders.
+function itemsOn(key, byDay) {
+  const events = cal.showEvents ? eventsOnDay(key).map((e) => ({ kind: "event", event: e })) : [];
+  return events.concat(byDay[key] || []);
+}
 
 function chipColor(it) {
+  if (it.kind === "event") { return eventColor(it.event); }
   if (it.kind === "note") { return catById(it.note.cat).color; }
   const k = bucketById(it.card.bucket);
   return (k && k.color) || "";
 }
 
 function openItem(it) {
+  if (it.kind === "event") { openEvent(it.event.id); return; }
   if (it.kind === "card") { openEditor(it.card.id); return; }
   // Jump to Home, then highlight the note once the screen is showing.
   location.hash = "#home";
@@ -56,6 +70,10 @@ function openItem(it) {
 
 /* ------------------------------------------------------------ drawing */
 export function renderCalendar() {
+  // Keep the Titles / More details switch matching the saved choice (it can change on another device).
+  const on = !!state.data.calDetails;
+  $("mp-cal-detail-on").classList.toggle("is-active", on);
+  $("mp-cal-detail-off").classList.toggle("is-active", !on);
   if (!cal.month) { const t = new Date(); cal.month = new Date(t.getFullYear(), t.getMonth(), 1); }
   const grid = $("mp-cal-grid");
   grid.textContent = "";
@@ -83,7 +101,7 @@ export function renderCalendar() {
     for (let i = 0; i < 7; i++) {
       const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + w * 7 + i);
       const key = dayKey(d);
-      const items = byDay[key] || [];
+      const items = itemsOn(key, byDay);
       const out = d.getMonth() !== cal.month.getMonth();
       const cell = el("div", "mp-cal-cell" + (out ? " is-out" : "") + (key === today ? " is-today" : "") + (key === cal.day ? " is-picked" : "") +
         (d.getDay() === 0 || d.getDay() === 6 ? " is-weekend" : ""));
@@ -105,8 +123,21 @@ export function renderCalendar() {
         const c = chipColor(it);
         if (c) { chip.style.setProperty("--chip", c); }
         if (it.kind === "note") { chip.appendChild(icon("px-bell")); }
+        if (it.kind === "event") {
+          // A multi-day event: rounded only at its ends, so it reads as one bar across the days.
+          if (it.event.start !== it.event.end) {
+            chip.classList.add("is-span");
+            if (key !== it.event.start) { chip.classList.add("is-cont"); }
+            if (key !== it.event.end) { chip.classList.add("is-more"); }
+          }
+        }
         chip.appendChild(el("span", "mp-cal-chip-text", label(it)));
-        chip.title = (it.kind === "card" ? "Card: " : "Reminder: ") + label(it);
+        // "More details": a second line with the time / place / category.
+        if (state.data.calDetails) {
+          const extra = detailText(it, key);
+          if (extra) { chip.classList.add("has-extra"); chip.appendChild(el("span", "mp-cal-chip-extra", extra)); }
+        }
+        chip.title = ({ event: "Event: ", card: "Card: ", note: "Reminder: " })[it.kind] + label(it) + (detailText(it, key) ? " · " + detailText(it, key) : "");
         chip.addEventListener("click", (e) => { e.stopPropagation(); pickDay(key, false); openItem(it); });
         chips.appendChild(chip);
       });
@@ -127,21 +158,25 @@ function renderDay() {
   $("mp-cal-day-title").textContent = (isToday ? "Today · " : "") + d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
   const ul = $("mp-cal-day-list");
   ul.textContent = "";
-  const items = itemsByDay()[cal.day] || [];
+  const items = itemsOn(cal.day, itemsByDay());
   if (!items.length) {
-    ul.appendChild(el("li", "mp-empty mp-empty-sm", "Nothing on this day" + (cal.showCards && cal.showNotes ? "." : " (some things are hidden by the filters above).")));
+    ul.appendChild(el("li", "mp-empty mp-empty-sm", "Nothing on this day" + (cal.showCards && cal.showNotes && cal.showEvents ? "." : " (some things are hidden by the filters above).")));
   }
   const now = new Date();
   items.forEach((it) => {
     const li = el("li", "mp-item mp-cal-item is-" + it.kind + (it.done ? " is-done" : ""));
     const c = chipColor(it);
     if (c) { li.style.setProperty("--chip", c); }
-    const kind = el("span", "mp-cal-kind", it.kind === "card" ? "CARD" : "REMINDER");
+    const kind = el("span", "mp-cal-kind", ({ event: "EVENT", card: "CARD", note: "REMINDER" })[it.kind]);
     li.appendChild(kind);
     const main = el("div", "mp-item-main");
     main.appendChild(el("span", "mp-item-text", label(it)));
     let sub = "";
-    if (it.kind === "card") {
+    if (it.kind === "event") {
+      const e = it.event;
+      sub = [eventTimeLabel(e, cal.day), eventSpanLabel(e), e.location, e.cat].filter(Boolean).join(" · ") +
+        (e.desc ? " · " + e.desc.slice(0, 80) + (e.desc.length > 80 ? "…" : "") : "");
+    } else if (it.kind === "card") {
       const k = bucketById(it.card.bucket);
       sub = "In " + (k ? k.name : "?") + (it.done ? " (done)" : "");
       const st = it.done ? null : dueStatus(it.card.due, now);
@@ -151,7 +186,7 @@ function renderDay() {
     }
     main.appendChild(el("span", "mp-small mp-muted", sub));
     li.appendChild(main);
-    li.appendChild(popButton(it.kind === "card" ? "Open" : "Show", "mp-btn mp-btn-sm", () => openItem(it)));
+    li.appendChild(popButton(it.kind === "note" ? "Show" : "Open", "mp-btn mp-btn-sm", () => openItem(it)));
     ul.appendChild(li);
   });
 
@@ -184,6 +219,24 @@ function renderDay() {
   ul.appendChild(li);
 }
 
+// The extra line a bubble shows with "More details" on.
+function detailText(it, key) {
+  if (it.kind === "event") { return [eventTimeLabel(it.event, key), it.event.location].filter(Boolean).join(" · "); }
+  if (it.kind === "card") { const k = bucketById(it.card.bucket); return [k ? k.name : "", it.card.cat].filter(Boolean).join(" · "); }
+  return catById(it.note.cat).name;
+}
+
+// Titles / More details switch.
+function setDetails(on) {
+  state.data.calDetails = on;
+  $("mp-cal-detail-on").classList.toggle("is-active", on);
+  $("mp-cal-detail-off").classList.toggle("is-active", !on);
+  $("mp-cal-detail-on").setAttribute("aria-pressed", on ? "true" : "false");
+  $("mp-cal-detail-off").setAttribute("aria-pressed", on ? "false" : "true");
+  save();
+  renderCalendar();
+}
+
 function pickDay(key, focusCell) {
   cal.day = key;
   const d = parseDay(key);
@@ -207,6 +260,11 @@ export function wireCalendar() {
   $("mp-cal-today").addEventListener("click", () => pickDay(todayKey(), false));
   $("mp-cal-show-cards").addEventListener("change", (e) => { cal.showCards = e.target.checked; renderCalendar(); });
   $("mp-cal-show-notes").addEventListener("change", (e) => { cal.showNotes = e.target.checked; renderCalendar(); });
+  $("mp-cal-show-events").addEventListener("change", (e) => { cal.showEvents = e.target.checked; renderCalendar(); });
+  $("mp-cal-detail-off").addEventListener("click", () => setDetails(false));
+  $("mp-cal-detail-on").addEventListener("click", () => setDetails(true));
+  $("mp-cal-add-event").addEventListener("click", () => openEvent(null, { start: cal.day }));
+  $("mp-cal-add-day-event").addEventListener("click", () => openEvent(null, { start: cal.day }));
   $("mp-cal-add-card").addEventListener("click", () => openEditor(null, { due: cal.day }));
   $("mp-cal-add-note").addEventListener("click", () => { const i = $("mp-cal-quick-input"); if (i) { i.focus(); } });
   // Arrow keys move between days (like a date picker); Enter/space is a normal click.
@@ -225,6 +283,6 @@ export function wireCalendar() {
     }
   });
   // Anything that changes cards or notes redraws the calendar (only matters while it's showing).
-  ["mp:board", "mp:notes"].forEach((ev) => document.addEventListener(ev, () => { if (state.view === "calendar") { renderCalendar(); } }));
+  ["mp:board", "mp:notes", "mp:events"].forEach((ev) => document.addEventListener(ev, () => { if (state.view === "calendar") { renderCalendar(); } }));
 }
 

@@ -18,11 +18,13 @@ Last verified: 2026-12-14 against the code in `app\`.
 | `js/utils.js` | Shared helpers: elements, dates, `dueStatus()` (Coming up/Due/Overdue rule), toasts, colors |
 | `js/themes.js` | Theme list + menu, background stars |
 | `js/home.js` | Greeting, stat chips, confetti |
-| `js/todos.js` | To-dos and containers |
+| `js/todos.js` | To-dos and to-do categories (in the code: "boxes") |
 | `js/notes.js` | Sticky-note reminders |
 | `js/board.js` | Buckets, cards, drag/drop, bucket pop-over |
 | `js/editor.js` | Card editor: fields, rich text (`cleanHtml` sanitizer), checklist, attachments |
-| `js/calendar.js` | Month grid + day list |
+| `js/calendar.js` | Month grid + day list (events, cards, reminders), Titles / More details switch |
+| `js/events.js` | Calendar events: the event editor pop-up, helpers for drawing them, Home's Today's Timeline |
+| `js/cats.js` | The ONE category list (Home's "My own" to-do categories), shared by cards and events; rename/delete follow-through; the category picker |
 | `js/settings.js` | Name, backup download/restore, storage info |
 | `js/sync.js` | Supabase: connect (config.js, or URL + key typed on the login screen), sign in / create account / sign out, "stay signed in", clearing the device on sign-out, upload/download with version numbers, conflicts, attachments in Storage, the Settings › Sync panel |
 | `js/login.js` | The pixel login screen: loading / connect / sign in + new player / "LEVEL UP!" panes, tabs, animations, locks the app behind it |
@@ -38,7 +40,8 @@ Saved as JSON in localStorage key `myplanner.data` (theme also in `myplanner.the
 - `todos.boxes[]`: `{id, list, kind: "custom"|"card", title, color, collapsed, card?}`
 - `categories[]` (custom only) and `reminders[]`: `{id, text, body, created, due, cat, x, y}`
 - `board.buckets[]`: `{id, name, color, wip, done}` (array order = column order)
-- `board.cards[]`: `{id, title, bucket, priority 0-3, due, tags[], desc, notes, files[], created, updated}` (array order = order in its bucket)
+- `board.cards[]`: `{id, title, bucket, priority 0-3, due, tags[], cat, desc, notes, files[], created, updated}` (array order = order in its bucket). `cat` = a category NAME.
+- `events[]`: `{id, title, desc, start, end, allDay, time, endTime, location, cat, color, created, updated}`. Dates "YYYY-MM-DD" (end ≥ start), times "HH:MM". `calDetails` (true/false) = calendar bubbles show more.
 - Attachments: bytes in IndexedDB db `myplanner`, store `files`, key = file id. Cards keep `{id, name, size, type, date}`.
 Keys starting with `_` are screen-only and never saved.
 
@@ -48,6 +51,11 @@ Keys starting with `_` are screen-only and never saved.
 - Flow: `store.flush()` calls the `onSaved` hook → upload 2 s later. Download on start, on return to the app, when back online, every 60 s. Upload only succeeds if the cloud is still at `base` (else download first). Both changed → newer `updated` wins, other kept for "Download the other copy". First connect with data on both sides → you choose. Cloud data is not applied while the card editor is open or you're typing (next check picks it up).
 - Files: after a sync, uploads attachments the cloud lacks and downloads ones this device lacks; unused cloud files older than a day are deleted (max once a day).
 
+## Categories (js/cats.js)
+- The list = names of the "My own" to-do categories on Home (both tabs, de-duplicated). Cards and events store the name.
+- Picking "+ New category…" on a card/event adds a category to Home's Today tab. Renaming on Home renames it on cards/events; deleting it (when no category with that name is left) clears it from them.
+- Color comes from the Home category. Events can override with their own color.
+
 ## Login (js/login.js + sync.js)
 - The login screen covers the app until someone is signed in; the app behind it is `inert`. It always shows in Primary Pop; your own theme comes back when you're in.
 - sync.js tells login.js what to show via `onAuth(state)`: `loading` → `connect` (no config.js values) → `out` (form) → `in` (LEVEL UP, iris wipe).
@@ -56,8 +64,9 @@ Keys starting with `_` are screen-only and never saved.
 - Reminder toasts and the welcome toast only run after sign-in (`enterPlanner` in main.js); toasts are cleared when the login screen shows.
 
 ## Behaviors worth knowing
-- **Card containers:** a to-do container linked to a card is that card's checklist (card shows `2/5`). Title follows the card. Greys out when the card is in a Done bucket or deleted. Steps can also be added from the card editor (goes to the Today container, created if needed).
-- **Done buckets:** cards there are "finished": no due warnings, not counted in "cards in progress", linked containers grey out. Starter buckets: To Do, Doing, Done (Done flagged).
+- **Card categories:** a to-do category linked to a card is that card's checklist (card shows `2/5`). Title follows the card. Greys out when the card is in a Done bucket or deleted. Steps can also be added from the card editor (goes to the Today category, created if needed).
+- **Bucket header badges:** the first non-Done bucket is "to do" (yellow square, ✎), other non-Done buckets are "doing" (blue square, ▶), Done buckets are green (✓). A bucket with its own color keeps it for the square. Decided in `renderBoard` (board.js), colors are `--stage-*` in style.css.
+- **Done buckets:** cards there are "finished": no due warnings, not counted in "cards in progress", linked categories grey out. Starter buckets: To Do, Doing, Done (Done flagged).
 - **"cards in progress"** = cards not in the first bucket and not in a Done bucket. **"due today"** = reminders + unfinished cards dated today or earlier.
 - **Saving:** every change calls `save()` (300 ms debounce); also flushes when the app is hidden/closed. Two tabs stay in sync via the `storage` event.
 - **Attachments:** 25 MB per file, 50 per card. Existing card: saved instantly. New card: staged, attached on Create, thrown away on Cancel. Unused stored files are swept 3 s after start-up.

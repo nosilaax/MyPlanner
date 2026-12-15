@@ -7,7 +7,7 @@
      - After that, each file is fetched fresh when you're online (and the
        cache updated); when offline, the cached copy is used instead.
 
-   When you change the app: bump CACHE_VERSION below (v4 → v5). It tidies
+   When you change the app: bump CACHE_VERSION below (v6 → v7). It tidies
    away old cached copies. (Changes show up on the next refresh either way.)
 
    Your DATA is never stored here — that's in localStorage/IndexedDB.
@@ -15,7 +15,7 @@
    js/config.js (the Supabase URL + publishable key) is published with the
    site since v4, so it IS in APP_FILES; the login screen needs it offline too.
    ===================================================================== */
-const CACHE_VERSION = "v4";
+const CACHE_VERSION = "v6";
 const CACHE = "myplanner-" + CACHE_VERSION;
 
 // Every file the app needs to run offline.
@@ -39,6 +39,8 @@ const APP_FILES = [
   "./js/settings.js",
   "./js/sync.js",
   "./js/login.js",
+  "./js/cats.js",
+  "./js/events.js",
   "./js/config.js",
   "./vendor/supabase.js",
   "./icons/icon-192.png",

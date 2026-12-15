@@ -74,7 +74,7 @@ function renderThemeMenu() {
         applyTheme(t.id);
         state.data.theme = t.id;
         save();
-        // Container colors are worked out per theme (light vs dark), so redraw anything that uses them.
+        // Category colors are worked out per theme (light vs dark), so redraw anything that uses them.
         document.dispatchEvent(new CustomEvent("mp:theme"));
       });
       grid.appendChild(b);

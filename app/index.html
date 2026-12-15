@@ -236,7 +236,7 @@
           <div id="mp-boxes" class="mp-boxes"></div>
         </div>
         <div class="mp-list-foot mp-todo-foot">
-          <button id="mp-box-new" class="mp-btn mp-btn-sm" type="button" aria-haspopup="dialog" aria-expanded="false" data-key="box-new">+ Container</button>
+          <button id="mp-box-new" class="mp-btn mp-btn-sm" type="button" aria-haspopup="dialog" aria-expanded="false" data-key="box-new">+ Category</button>
           <button id="mp-todo-clear" class="mp-link-btn" type="button" title="Removes checked-off to-dos from this tab">Clear completed</button>
         </div>
       </section>
@@ -258,6 +258,15 @@
         </div>
       </section>
     </div>
+
+    <!-- ---------- Today's timeline (events for today; js/events.js › renderTimeline) -->
+    <section id="mp-timeline-card" class="mp-card mp-timeline-card">
+      <div class="mp-section-head">
+        <h2 class="mp-h2"><svg class="mp-icon"><use href="#px-cal"/></svg> Today&rsquo;s Timeline <span id="mp-timeline-date" class="mp-small mp-muted mp-tl-date"></span></h2>
+        <button id="mp-timeline-add" class="mp-btn mp-btn-primary mp-btn-sm" type="button">+ Event</button>
+      </div>
+      <div id="mp-timeline" class="mp-timeline"></div>
+    </section>
   </main>
 
   <!-- ===================================================== BOARD screen: kanban with your own buckets -->
@@ -269,10 +278,41 @@
         </div>
         <div class="mp-head-actions">
           <span id="mp-board-meta" class="mp-muted"></span>
-          <input id="mp-board-search" class="mp-input mp-input-sm mp-board-search" type="search" placeholder="Filter cards&hellip;" aria-label="Filter cards by title or tag">
+          <input id="mp-board-search" class="mp-input mp-input-sm mp-board-search" type="search" placeholder="Search titles&hellip;" aria-label="Search card titles">
+          <button id="mp-board-filter-btn" class="mp-btn" type="button" aria-expanded="false" aria-controls="mp-board-filters">Filters &#9662;</button>
           <button id="mp-bucket-new" class="mp-btn" type="button" aria-haspopup="dialog" aria-expanded="false">+ Bucket</button>
           <button id="mp-board-new" class="mp-btn mp-btn-primary" type="button">+ New card</button>
         </div>
+      </div>
+      <!-- Filter panel (board.js › wireFilters). Opened by the "Filters" button. -->
+      <div id="mp-board-filters" class="mp-board-filters" hidden>
+        <label class="mp-field"><span class="mp-field-label">Category</span><select id="mp-flt-cat" class="mp-input mp-input-sm mp-select"></select></label>
+        <label class="mp-field"><span class="mp-field-label">Tag</span><select id="mp-flt-tag" class="mp-input mp-input-sm mp-select"></select></label>
+        <div class="mp-field">
+          <span class="mp-field-label">Created between</span>
+          <div class="mp-flt-range">
+            <input id="mp-flt-created-from" class="mp-input mp-input-sm" type="date" aria-label="Created on or after">
+            <span class="mp-muted">&ndash;</span>
+            <input id="mp-flt-created-to" class="mp-input mp-input-sm" type="date" aria-label="Created on or before">
+          </div>
+        </div>
+        <div class="mp-field">
+          <label class="mp-field-label" for="mp-flt-due">Due</label>
+          <select id="mp-flt-due" class="mp-input mp-input-sm mp-select">
+            <option value="">Any time</option>
+            <option value="overdue">Overdue</option>
+            <option value="today">Due today</option>
+            <option value="week">Due in the next 7 days</option>
+            <option value="none">No due date</option>
+            <option value="range">Between dates&hellip;</option>
+          </select>
+          <div id="mp-flt-due-range" class="mp-flt-range" hidden>
+            <input id="mp-flt-due-from" class="mp-input mp-input-sm" type="date" aria-label="Due on or after">
+            <span class="mp-muted">&ndash;</span>
+            <input id="mp-flt-due-to" class="mp-input mp-input-sm" type="date" aria-label="Due on or before">
+          </div>
+        </div>
+        <button id="mp-flt-clear" class="mp-link-btn mp-flt-clear" type="button" hidden>Clear filters</button>
       </div>
       <div id="mp-board" class="mp-board"></div>
     </section>
@@ -287,7 +327,14 @@
           <div class="mp-cal-filters" role="group" aria-label="What to show">
             <label class="mp-check-label"><input type="checkbox" id="mp-cal-show-cards" checked> Cards</label>
             <label class="mp-check-label"><input type="checkbox" id="mp-cal-show-notes" checked> Reminders</label>
+            <label class="mp-check-label"><input type="checkbox" id="mp-cal-show-events" checked> Events</label>
           </div>
+          <!-- Bubbles show just the title, or (More details) the time and place too. Remembered in your planner. -->
+          <div class="mp-tabs mp-cal-detail" role="group" aria-label="What the bubbles show">
+            <button id="mp-cal-detail-off" class="mp-tab is-active" type="button" aria-pressed="true">Titles</button>
+            <button id="mp-cal-detail-on" class="mp-tab" type="button" aria-pressed="false">More details</button>
+          </div>
+          <button id="mp-cal-add-event" class="mp-btn mp-btn-sm mp-btn-primary" type="button">+ Event</button>
           <button id="mp-cal-prev" class="mp-btn mp-btn-sm" type="button" aria-label="Previous month">&#9664;</button>
           <button id="mp-cal-today" class="mp-btn mp-btn-sm" type="button">Today</button>
           <button id="mp-cal-next" class="mp-btn mp-btn-sm" type="button" aria-label="Next month">&#9654;</button>
@@ -299,6 +346,7 @@
       <div class="mp-section-head">
         <h2 class="mp-h2" id="mp-cal-day-title">Today</h2>
         <div class="mp-head-actions">
+          <button id="mp-cal-add-day-event" class="mp-btn mp-btn-sm" type="button">+ Event this day</button>
           <button id="mp-cal-add-card" class="mp-btn mp-btn-sm" type="button">+ Card due this day</button>
           <button id="mp-cal-add-note" class="mp-btn mp-btn-sm mp-btn-primary" type="button">+ Reminder</button>
         </div>
@@ -342,6 +390,15 @@
               <label class="mp-field"><span class="mp-field-label">Bucket</span><select id="mp-ed-bucket" class="mp-input mp-select"></select></label>
               <label class="mp-field"><span class="mp-field-label">Priority</span><select id="mp-ed-priority" class="mp-input mp-select"></select></label>
               <label class="mp-field"><span class="mp-field-label">Due date</span><input id="mp-ed-due" class="mp-input" type="date"></label>
+              <!-- Category: the same list as Home's to-do categories (js/cats.js) -->
+              <div class="mp-field">
+                <label class="mp-field-label" for="mp-ed-cat">Category</label>
+                <select id="mp-ed-cat" class="mp-input mp-select"></select>
+                <div id="mp-ed-cat-new" class="mp-add mp-cat-new" hidden>
+                  <input id="mp-ed-cat-name" class="mp-input mp-input-sm" maxlength="120" placeholder="New category name" aria-label="New category name">
+                  <button id="mp-ed-cat-add" class="mp-btn mp-btn-sm mp-btn-primary" type="button">Add</button>
+                </div>
+              </div>
             </div>
             <div class="mp-field">
               <span class="mp-field-label" id="mp-ed-tags-label">Tags</span>
@@ -357,7 +414,7 @@
               <span class="mp-field-label" id="mp-ed-notes-label">Notes</span>
               <div id="mp-ed-notes" class="mp-rte"></div>
             </div>
-            <!-- To-dos linked to this card (they live in a to-do container on the Home screen) -->
+            <!-- To-dos linked to this card (they live in a to-do category on the Home screen) -->
             <div class="mp-field" id="mp-ed-todos-field">
               <span class="mp-field-label">Checklist <span id="mp-ed-todos-count"></span></span>
               <div id="mp-ed-todos" class="mp-ed-todos"></div>
@@ -387,6 +444,62 @@
           <div id="mp-ed-actions" class="mp-ed-actions">
             <button type="button" class="mp-btn" id="mp-ed-cancel">Cancel</button>
             <button type="submit" class="mp-btn mp-btn-primary" id="mp-ed-save">Save</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================== EVENT editor (js/events.js) -->
+  <div id="mp-ev-modal" class="mp-modal" hidden>
+    <div class="mp-modal-backdrop" id="mp-ev-backdrop"></div>
+    <div class="mp-modal-box mp-card mp-ev-box" role="dialog" aria-modal="true" aria-labelledby="mp-ev-heading">
+      <form id="mp-ev-form" class="mp-ed-form" novalidate autocomplete="off">
+        <div class="mp-modal-head">
+          <h2 class="mp-h2" id="mp-ev-heading"><svg class="mp-icon"><use href="#px-cal"/></svg> <span id="mp-ev-heading-text">New event</span></h2>
+          <div class="mp-modal-head-actions">
+            <button type="button" class="mp-x mp-modal-x" id="mp-ev-x" aria-label="Close">&times;</button>
+          </div>
+        </div>
+        <div class="mp-modal-body">
+          <div class="mp-ed-fields">
+            <label class="mp-field"><span class="mp-field-label">Title</span><input id="mp-ev-title" class="mp-input" maxlength="200" required></label>
+            <div class="mp-ev-grid">
+              <label class="mp-field"><span class="mp-field-label">Starts</span><input id="mp-ev-start" class="mp-input" type="date" required></label>
+              <label class="mp-field"><span class="mp-field-label">Ends</span><input id="mp-ev-end" class="mp-input" type="date"></label>
+              <label class="mp-field mp-ev-time"><span class="mp-field-label">From</span><input id="mp-ev-time" class="mp-input" type="time"></label>
+              <label class="mp-field mp-ev-time"><span class="mp-field-label">To</span><input id="mp-ev-endtime" class="mp-input" type="time"></label>
+            </div>
+            <label class="mp-check-label mp-ev-allday"><input type="checkbox" id="mp-ev-allday" checked> All day</label>
+            <label class="mp-field"><span class="mp-field-label">Location</span><input id="mp-ev-location" class="mp-input" maxlength="200" placeholder="Where is it?"></label>
+            <div class="mp-ev-grid mp-ev-grid-2">
+              <div class="mp-field">
+                <label class="mp-field-label" for="mp-ev-cat">Category</label>
+                <select id="mp-ev-cat" class="mp-input mp-select"></select>
+                <div id="mp-ev-cat-new" class="mp-add mp-cat-new" hidden>
+                  <input id="mp-ev-cat-name" class="mp-input mp-input-sm" maxlength="120" placeholder="New category name" aria-label="New category name">
+                  <button id="mp-ev-cat-add" class="mp-btn mp-btn-sm mp-btn-primary" type="button">Add</button>
+                </div>
+              </div>
+              <div class="mp-field">
+                <span class="mp-field-label">Color <span class="mp-muted mp-small">(blank = the category's)</span></span>
+                <div id="mp-ev-colors"></div>
+              </div>
+            </div>
+            <label class="mp-field"><span class="mp-field-label">Description</span><textarea id="mp-ev-desc" class="mp-input mp-ev-desc" maxlength="5000" rows="3" placeholder="Details, links, who's coming&hellip;"></textarea></label>
+          </div>
+        </div>
+        <div class="mp-modal-foot">
+          <button type="button" class="mp-link-btn mp-ed-delete" id="mp-ev-delete">Delete event</button>
+          <span id="mp-ev-msg" class="mp-ed-msg" aria-live="polite"></span>
+          <div id="mp-ev-confirm" class="mp-ed-confirm" hidden>
+            <span id="mp-ev-confirm-text">Delete this event?</span>
+            <button type="button" class="mp-btn mp-btn-sm mp-btn-danger" id="mp-ev-yes">Delete</button>
+            <button type="button" class="mp-btn mp-btn-sm mp-btn-primary" id="mp-ev-no">Keep it</button>
+          </div>
+          <div id="mp-ev-actions" class="mp-ed-actions">
+            <button type="button" class="mp-btn" id="mp-ev-cancel">Cancel</button>
+            <button type="submit" class="mp-btn mp-btn-primary" id="mp-ev-save">Save</button>
           </div>
         </div>
       </form>

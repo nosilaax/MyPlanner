@@ -162,7 +162,7 @@ function headerLabel(text) { const el = $("mp-save"); if (el) { el.textContent =
 // "Empty" = nothing you'd mind losing (a brand-new device only has the starter buckets).
 function isEmpty(d) {
   return !d.name && !d.reminders.length && !d.categories.length && !d.board.cards.length &&
-    !d.todos.daily.length && !d.todos.weekly.length && !d.todos.boxes.length;
+    !d.todos.daily.length && !d.todos.weekly.length && !d.todos.boxes.length && !(d.events || []).length;
 }
 
 // True while you're in the middle of something we shouldn't redraw underneath you:

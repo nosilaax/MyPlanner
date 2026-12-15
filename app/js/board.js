@@ -9,28 +9,37 @@
 
    Cards:
      + New card        opens the card editor (editor.js)
-     + Add a card      quick-add box at the bottom of every bucket
+     red + on a bucket opens the card editor for a new card in that bucket
+     Filters           search titles, plus category / tag / created date / due date
      drag & drop       move between buckets or reorder (mouse/trackpad)
      ◀ ▶ buttons       move to the bucket on the left/right (great on a phone)
      click / Enter     open the card editor
 
    A card shows: priority stripe, title, due date (lights up like sticky
    notes do), priority chip, tags, checklist count (2/5) from its linked
-   to-do container, and a 📎 count for attachments.
+   to-do category, a 📎 count for attachments, and its category (colored
+   like the category on Home; see cats.js).
 
    A "Done" bucket means: cards in it are finished. Their due dates stop
    warning you, they don't count as "in progress", and their linked to-do
-   containers grey out.
+   categories grey out.
    ===================================================================== */
-import { $, el, icon, uid, popButton, colorRow, placeUnder, parseDay, fmtDay, dueStatus, toast } from "./utils.js";
+import { $, el, icon, uid, popButton, colorRow, placeUnder, parseDay, fmtDay, dueStatus, toast, dayKey, todayKey, inkFor } from "./utils.js";
 import { state, save, MAX_BUCKETS, MAX_CARDS, PRIORITIES } from "./store.js";
 import { renderStats } from "./home.js";
 import { cardTodos, nextBelow, afterCardsChanged } from "./todos.js";
 import { openEditor } from "./editor.js";
+import { allCategories, catColor } from "./cats.js";
 
 let cdrag = null;   // the card being dragged: { id }
 let bpop = { mode: null, bucket: null, trigger: null, confirm: false, form: null };   // the bucket pop-over
-let filterText = "";
+// The board filters. Empty = "don't filter by this".
+//   text           part of a card's title (typed in the search box)
+//   cat            a category name, or "__none__" for cards with no category
+//   tag            a tag (exact, ignoring capitals)
+//   createdFrom/To "YYYY-MM-DD": the day the card was made is between these (either can be empty)
+//   due            "overdue" | "today" | "week" (next 7 days) | "none" (no due date) | "range" (dueFrom/To)
+const flt = { text: "", cat: "", tag: "", createdFrom: "", createdTo: "", due: "", dueFrom: "", dueTo: "" };
 
 /* ------------------------------------------------------------ lookups (other files use these too) */
 export function findCard(id) { return state.data.board.cards.find((c) => c.id === id) || null; }
@@ -42,7 +51,7 @@ export function priorityName(p) { return (PRIORITIES.find((x) => x.value === p) 
 export function boardChanged() {
   renderBoard();
   renderStats();
-  afterCardsChanged();                                      // to-do containers follow card titles / done-ness
+  afterCardsChanged();                                      // to-do categories follow card titles / done-ness
   document.dispatchEvent(new CustomEvent("mp:board"));     // the calendar listens for this
   save();
 }
@@ -59,23 +68,47 @@ export function createCard(fields) {
 }
 
 /* ------------------------------------------------------------ drawing */
+// How many filters are switched on (the title search counts as one). 0 = showing everything.
+function activeFilters() {
+  return ["text", "cat", "tag", "due"].filter((k) => flt[k]).length + (flt.createdFrom || flt.createdTo ? 1 : 0);
+}
+
 function matchesFilter(c) {
-  if (!filterText) { return true; }
-  const q = filterText.toLowerCase();
-  return c.title.toLowerCase().indexOf(q) >= 0 || c.tags.some((t) => t.toLowerCase().indexOf(q) >= 0);
+  if (flt.text && c.title.toLowerCase().indexOf(flt.text.toLowerCase()) < 0) { return false; }
+  if (flt.cat === "__none__" && c.cat) { return false; }
+  if (flt.cat && flt.cat !== "__none__" && (c.cat || "").toLowerCase() !== flt.cat.toLowerCase()) { return false; }
+  if (flt.tag && !c.tags.some((t) => t.toLowerCase() === flt.tag.toLowerCase())) { return false; }
+  // Created date: compare "YYYY-MM-DD" text, which sorts the same way as the dates do.
+  const made = dayKey(new Date(c.created));
+  if (flt.createdFrom && made < flt.createdFrom) { return false; }
+  if (flt.createdTo && made > flt.createdTo) { return false; }
+  if (flt.due) {
+    const today = todayKey();
+    const week = dayKey(new Date(Date.now() + 7 * 86400000));
+    if (flt.due === "none") { return !c.due; }
+    if (!c.due) { return false; }
+    if (flt.due === "overdue" && !(c.due < today && !isCardDone(c))) { return false; }
+    if (flt.due === "today" && c.due !== today) { return false; }
+    if (flt.due === "week" && (c.due < today || c.due > week)) { return false; }
+    if (flt.due === "range" && ((flt.dueFrom && c.due < flt.dueFrom) || (flt.dueTo && c.due > flt.dueTo))) { return false; }
+  }
+  return true;
 }
 
 export function renderBoard(focusKey) {
   const host = $("mp-board");
   const { buckets, cards } = state.data.board;
   const shown = cards.filter(matchesFilter);
-  // Remember a half-typed quick-add so a redraw doesn't eat it.
-  const drafts = {};
-  host.querySelectorAll(".mp-col-add input").forEach((i) => { if (i.value) { drafts[i.getAttribute("data-key")] = i.value; } });
   host.textContent = "";
 
+  // Which bucket is the "to do" one: the first bucket that isn't a Done bucket.
+  // Every other non-Done bucket counts as "doing" (in progress). This only picks the
+  // little square + badge colors in the header (To Do yellow ✎, Doing blue ▶, Done green ✓).
+  const firstOpen = buckets.findIndex((b) => !b.done);
+
   buckets.forEach((k, idx) => {
-    const col = el("div", "mp-col" + (k.done ? " is-done-col" : "") + (k.color ? " has-color" : ""));
+    const stage = k.done ? "done" : idx === firstOpen ? "todo" : "doing";
+    const col = el("div", "mp-col is-" + stage + "-col" + (k.color ? " has-color" : ""));
     col.setAttribute("data-bucket", k.id);
     if (k.color) { col.style.setProperty("--col-c", k.color); }
     const items = shown.filter((c) => c.bucket === k.id);
@@ -86,12 +119,30 @@ export function renderBoard(focusKey) {
     const name = el("div", "mp-col-name");
     name.appendChild(el("span", "mp-col-dot"));
     name.appendChild(el("span", "mp-col-title", k.name));
-    if (k.done) { const d = el("span", "mp-col-done", "✓"); d.title = "Done bucket: cards here count as finished"; name.appendChild(d); }
+    // The little badge after the name: ✎ for the to-do bucket, ▶ for in-progress ones, ✓ for Done buckets.
+    const badge = {
+      todo:  ["✎", "To-do bucket: new cards start here"],
+      doing: ["▶", "In progress"],
+      done:  ["✓", "Done bucket: cards here count as finished"]
+    }[stage];
+    const d = el("span", "mp-col-badge is-" + stage, badge[0]);
+    d.title = badge[1];
+    d.setAttribute("aria-label", badge[1]);
+    name.appendChild(d);
     head.appendChild(name);
     const count = el("span", "mp-col-count", k.wip ? total + "/" + k.wip : String(total));
     if (k.wip && total > k.wip) { count.classList.add("is-over"); count.title = "Over your limit of " + k.wip; }
     else if (k.wip) { count.title = "Limit: " + k.wip; }
     head.appendChild(count);
+    // Red "+" on the header line: a new card in THIS bucket (opens the card editor).
+    const plus = el("button", "mp-col-plus", "+");
+    plus.type = "button";
+    plus.setAttribute("data-key", "colplus:" + k.id);
+    plus.setAttribute("aria-label", "Add a card to " + k.name);
+    plus.title = "Add a card to " + k.name;
+    // If the board is filtered to one category, the new card starts in it.
+    plus.addEventListener("click", () => openEditor(null, { bucket: k.id, cat: flt.cat && flt.cat !== "__none__" ? flt.cat : "" }));
+    head.appendChild(plus);
     const menu = el("button", "mp-col-menu", "⋯");
     menu.type = "button";
     menu.setAttribute("data-key", "colmenu:" + k.id);
@@ -105,33 +156,9 @@ export function renderBoard(focusKey) {
 
     // --- the cards
     const body = el("div", "mp-col-body");
-    if (!items.length) { body.appendChild(el("div", "mp-col-empty", filterText && total ? "No matches here" : "Drop a card here")); }
+    if (!items.length) { body.appendChild(el("div", "mp-col-empty", activeFilters() && total ? "No matches here" : "Drop a card here")); }
     items.forEach((c) => body.appendChild(cardEl(c, idx)));
     col.appendChild(body);
-
-    // --- quick add
-    const form = el("form", "mp-col-add");
-    form.autocomplete = "off";
-    const input = el("input", "mp-input mp-input-sm");
-    input.placeholder = "+ Add a card";
-    input.maxLength = 255;
-    input.setAttribute("aria-label", "New card in " + k.name);
-    input.setAttribute("data-key", "coladd:" + k.id);
-    if (drafts["coladd:" + k.id]) { input.value = drafts["coladd:" + k.id]; }
-    form.appendChild(input);
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const title = input.value.replace(/\s+/g, " ").trim();
-      if (!title) { return; }
-      input.value = "";
-      const card = createCard({ title, bucket: k.id });
-      if (!card) { return; }
-      card._moved = true;   // little bounce so you see where it landed
-      boardChanged();
-      const again = $("mp-board").querySelector('[data-key="coladd:' + k.id + '"]');
-      if (again) { again.focus(); }
-    });
-    col.appendChild(form);
 
     wireColumnDrop(col, k.id, body);
     host.appendChild(col);
@@ -139,7 +166,8 @@ export function renderBoard(focusKey) {
 
   cards.forEach((c) => { delete c._moved; });
   const n = cards.length, m = shown.length;
-  $("mp-board-meta").textContent = (filterText ? m + " of " + n : n) + " card" + (n === 1 ? "" : "s");
+  $("mp-board-meta").textContent = (activeFilters() ? m + " of " + n : n) + " card" + (n === 1 ? "" : "s");
+  renderFilterButton();
   $("mp-bucket-new").disabled = buckets.length >= MAX_BUCKETS;
   if (focusKey) { const f = host.querySelector('[data-key="' + focusKey + '"]'); if (f) { f.focus(); } }
   if (!$("mp-bucket-pop").hidden) {
@@ -162,6 +190,14 @@ function cardEl(c, idx) {
   const st = done ? null : dueStatus(c.due, new Date());
   if (st) { k.classList.add("is-" + st.level); }
 
+  // Category label above the title, in the category's color (from Home).
+  if (c.cat) {
+    const color = catColor(c.cat);
+    const cat = el("span", "mp-kcat", c.cat);
+    if (color) { cat.style.background = color; cat.style.color = inkFor(color); cat.style.borderColor = "transparent"; }
+    cat.title = "Category: " + c.cat;
+    k.appendChild(cat);
+  }
   k.appendChild(el("div", "mp-ktitle", c.title));
 
   const meta = el("div", "mp-kmeta");
@@ -211,7 +247,7 @@ function cardEl(c, idx) {
   k.appendChild(arrows);
 
   k.setAttribute("aria-label", c.title + ", in " + bucketById(c.bucket).name + (d ? ", due " + fmtDay(d, true) : "") +
-    (c.priority ? ", " + priorityName(c.priority) + " priority" : ""));
+    (c.priority ? ", " + priorityName(c.priority) + " priority" : "") + (c.cat ? ", category " + c.cat : ""));
   k.title = "Click to open";
   k.addEventListener("dragstart", (e) => {
     cdrag = { id: c.id };
@@ -445,11 +481,69 @@ function swapBucket(k, dir) {
   renderBucketPop();
 }
 
+/* ------------------------------------------------------------ filters */
+// "Filters (2)" shows how many are on; the panel underneath holds the choices.
+function renderFilterButton() {
+  const n = activeFilters();
+  $("mp-board-filter-btn").textContent = "Filters" + (n ? " (" + n + ")" : "") + " ▾";
+  $("mp-board-filter-btn").classList.toggle("is-on", n > 0);
+  $("mp-flt-clear").hidden = !n;
+}
+
+// Fills the Category and Tag lists from what exists right now, keeping the current choice.
+function fillFilterLists() {
+  const cat = $("mp-flt-cat"), tag = $("mp-flt-tag");
+  const opt = (sel, value, label) => { const o = document.createElement("option"); o.value = value; o.textContent = label; sel.appendChild(o); };
+  cat.textContent = "";
+  opt(cat, "", "Any category");
+  opt(cat, "__none__", "No category");
+  const names = allCategories().map((c) => c.name);
+  state.data.board.cards.forEach((c) => { if (c.cat && !names.some((n) => n.toLowerCase() === c.cat.toLowerCase())) { names.push(c.cat); } });
+  names.forEach((n) => opt(cat, n, n));
+  cat.value = flt.cat;
+  tag.textContent = "";
+  opt(tag, "", "Any tag");
+  const tags = [];
+  state.data.board.cards.forEach((c) => c.tags.forEach((t) => { if (!tags.some((x) => x.toLowerCase() === t.toLowerCase())) { tags.push(t); } }));
+  tags.sort((a, b) => a.localeCompare(b)).forEach((t) => opt(tag, t, t));
+  tag.value = flt.tag;
+}
+
+function wireFilters() {
+  const panel = $("mp-board-filters");
+  $("mp-board-filter-btn").addEventListener("click", () => {
+    panel.hidden = !panel.hidden;
+    $("mp-board-filter-btn").setAttribute("aria-expanded", panel.hidden ? "false" : "true");
+    if (!panel.hidden) { fillFilterLists(); $("mp-flt-cat").focus(); }
+  });
+  // Every box in the panel writes straight into `flt`, then the board redraws.
+  const bind = (id, key) => $(id).addEventListener(id === "mp-board-search" ? "input" : "change", (e) => {
+    flt[key] = e.target.value.trim();
+    if (key === "due") { $("mp-flt-due-range").hidden = flt.due !== "range"; }
+    renderBoard();
+  });
+  bind("mp-board-search", "text");
+  bind("mp-flt-cat", "cat");
+  bind("mp-flt-tag", "tag");
+  bind("mp-flt-created-from", "createdFrom");
+  bind("mp-flt-created-to", "createdTo");
+  bind("mp-flt-due", "due");
+  bind("mp-flt-due-from", "dueFrom");
+  bind("mp-flt-due-to", "dueTo");
+  $("mp-flt-clear").addEventListener("click", () => {
+    Object.keys(flt).forEach((k) => { flt[k] = ""; });
+    ["mp-board-search", "mp-flt-created-from", "mp-flt-created-to", "mp-flt-due", "mp-flt-due-from", "mp-flt-due-to"].forEach((id) => { $(id).value = ""; });
+    $("mp-flt-due-range").hidden = true;
+    fillFilterLists();
+    renderBoard();
+  });
+}
+
 /* ------------------------------------------------------------ wiring */
 export function wireBoard() {
   $("mp-board-new").addEventListener("click", () => openEditor(null));
   $("mp-bucket-new").addEventListener("click", () => openBucketPop("new", null, $("mp-bucket-new")));
-  $("mp-board-search").addEventListener("input", (e) => { filterText = e.target.value.trim(); renderBoard(); });
+  wireFilters();
   document.addEventListener("pointerdown", (e) => {
     const p = $("mp-bucket-pop");
     if (!p.hidden && !p.contains(e.target) && !(bpop.trigger && bpop.trigger.contains(e.target))) { closeBucketPop(false); }
@@ -458,7 +552,7 @@ export function wireBoard() {
   window.addEventListener("resize", () => placeUnder($("mp-bucket-pop"), bpop.trigger));
   // Checking off a card's checklist to-do updates its "2/5" chip.
   document.addEventListener("mp:todos", () => renderBoard());
-  // "Open the card" from a to-do container.
+  // "Open the card" from a to-do category.
   document.addEventListener("mp:open-card", (e) => openEditor(e.detail));
 }
 

@@ -14,10 +14,11 @@ Forked from the work MyPlanner (Dataiku + Azure DevOps), which still lives on at
 - **Next:** see `context\HANDOFF.md` (short version: Ali adds the Pages address to Supabase's URL Configuration, installs the app on the phone, signs in there, and gives feedback).
 
 ## What it does (requirements)
-- **R1 To-dos** (same as work version): Today / This Week tabs, running list, containers ("My own", or linked to a board card), check-off confetti, edit, details, drag or ⋮⋮ › Move to, move between tabs, clear completed, progress bar.
+- **R1 To-dos** (same as work version): Today / This Week tabs, running list, to-do categories (called "containers" before 2026-12-15; "My own", or linked to a board card), check-off confetti, edit, details, drag or ⋮⋮ › Move to, move between tabs, clear completed, progress bar.
 - **R2 Reminders** (same as work version): draggable sticky notes, categories (General, Home, Planning + your own), bell date with Coming up / Due / Overdue highlights (weekdays only), sort menu, toasts while open.
-- **R3 Board** (replaces the ADO board): buckets you create, rename, recolor, reorder, delete, give a card limit, or mark as a **Done bucket**. Cards have title, bucket, priority, due date, tags, rich-text description + notes, checklist, attachments. Drag-and-drop, ◀ ▶ buttons, quick add per bucket, filter box.
-- **R4 Calendar** (new): month grid with cards + reminders, filters, day list with quick add (reminder or card), arrow-key navigation.
+- **R3 Board** (replaces the ADO board): buckets you create, rename, recolor, reorder, delete, give a card limit, or mark as a **Done bucket**. Cards have title, bucket, priority, due date, tags, **category** (shared with Home's to-do categories), rich-text description + notes, checklist, attachments. Drag-and-drop, ◀ ▶ buttons, red **+** on each bucket header, title search + **Filters** panel (category, tag, created date, due date).
+- **R4 Calendar** (new): month grid with **events**, cards + reminders, filters, "Titles / More details" switch for the bubbles, **+ Event** (description, time, location, multi-day, category, color), day list with quick add (reminder or card), arrow-key navigation.
+- **R4b Today's Timeline** (Home, under To-Dos + Reminders): today's events on an hour grid, all-day ones on top, red "now" line, + Event.
 - **R5 Themes:** 9 themes; **Primary Pop** (red/blue/yellow/green) is the default and the login screen's look (added 2026-12-15). Pixel Pink and the other 7 are still in the Theme menu.
 - **R6 Phone-friendly + installable:** bottom tab bar on phones, offline via service worker, home-screen icon. Built so it can later be wrapped as a native app.
 - **R7 Your data stays yours:** everything is saved on the device first (works offline); Settings has backup download/restore.

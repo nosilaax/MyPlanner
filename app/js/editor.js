@@ -17,6 +17,7 @@
    ===================================================================== */
 import { $, el, uid, popButton, fileExt, fmtSize, toast } from "./utils.js";
 import { state, save, PRIORITIES } from "./store.js";
+import { fillCategorySelect, wireCategoryPicker } from "./cats.js";
 import { putFile, getFile, deleteFile } from "./files.js";
 import { findCard, createCard, boardChanged, isCardDone } from "./board.js";
 import { cardTodos, cardBoxIn, addCardBox, toggleTodoById, renderTodos } from "./todos.js";
@@ -365,7 +366,7 @@ function renderChecklist() {
     host.appendChild(el("p", "mp-small mp-muted", "This card is in a Done bucket, so its checklist is closed."));
     return;
   }
-  // Add a step: goes into the card's container on Today (or This Week if that's the only one). Makes one if needed.
+  // Add a step: goes into the card's category on Today (or This Week if that's the only one). Makes one if needed.
   const form = el("form", "mp-add mp-ed-todo-add");
   form.noValidate = true;
   const input = el("input", "mp-input mp-input-sm");
@@ -381,7 +382,7 @@ function renderChecklist() {
     const text = input.value.trim();
     if (!text) { input.focus(); return; }
     const box = cardBoxIn("daily", ed.id) || cardBoxIn("weekly", ed.id) || addCardBox(ed.id, "daily");
-    if (!box) { edMsg("You have too many to-do containers. Remove one on Home first.", true); return; }
+    if (!box) { edMsg("You have too many to-do categories. Remove one on Home first.", true); return; }
     state.data.todos[box.list].push({ id: uid(), text, done: false, box: box.id, desc: "" });
     save();
     renderTodos();
@@ -391,7 +392,7 @@ function renderChecklist() {
     if (again) { again.focus(); }
   });
   host.appendChild(form);
-  host.appendChild(el("p", "mp-small mp-muted", "Steps also show as a to-do container on Home" +
+  host.appendChild(el("p", "mp-small mp-muted", "Steps also show as a to-do category on Home" +
     (cardBoxIn("weekly", ed.id) && !cardBoxIn("daily", ed.id) ? " (This Week)." : " (Today).")));
 }
 
@@ -428,6 +429,7 @@ function editorValues() {
     bucket: $("mp-ed-bucket").value,
     priority: $("mp-ed-priority").value,
     due: $("mp-ed-due").value,
+    cat: $("mp-ed-cat").value,
     tags: ed.tags.join("\u0001")
   };
 }
@@ -462,6 +464,9 @@ export function openEditor(id, preset = {}) {
     card ? card.bucket : (preset.bucket && b.buckets.some((k) => k.id === preset.bucket) ? preset.bucket : b.buckets[0].id));
   fillSelect($("mp-ed-priority"), PRIORITIES.map((p) => ({ value: String(p.value), label: p.name })), String(card ? card.priority : 0));
   $("mp-ed-due").value = card ? card.due : (preset.due || "");
+  // Category list = Home's to-do categories (cats.js). A preset lets the board's filter pre-pick one.
+  fillCategorySelect($("mp-ed-cat"), card ? card.cat : (preset.cat || ""));
+  $("mp-ed-cat-new").hidden = true;
   ed.tags = card ? card.tags.slice() : [];
   renderTags();
   $("mp-ed-tag-input").value = "";
@@ -524,7 +529,7 @@ function saveEditor() {
     edMsg("A title is required.", true);
     return;
   }
-  const fields = { title: v.title, bucket: v.bucket, priority: parseInt(v.priority, 10) || 0, due: v.due,
+  const fields = { title: v.title, bucket: v.bucket, priority: parseInt(v.priority, 10) || 0, due: v.due, cat: v.cat,
     tags: ed.tags.slice(), desc: ed.desc.get(), notes: ed.notes.get() };
   if (ed.id) {
     const c = findCard(ed.id);
@@ -573,6 +578,7 @@ export function wireEditor() {
   ed.notes = makeRte($("mp-ed-notes"), "mp-ed-notes-label", "Links, ideas, anything else…");
   wireFiles();
   $("mp-ed-form").addEventListener("submit", (e) => { e.preventDefault(); saveEditor(); });
+  wireCategoryPicker($("mp-ed-cat"), $("mp-ed-cat-new"), $("mp-ed-cat-name"), $("mp-ed-cat-add"));
   $("mp-ed-cancel").addEventListener("click", () => closeEditor(false));
   $("mp-ed-x").addEventListener("click", () => closeEditor(false));
   $("mp-ed-backdrop").addEventListener("click", () => closeEditor(false));

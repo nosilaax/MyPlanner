@@ -3,12 +3,12 @@
 **Read this first when picking up the work.** It's the short "where are we right now" note.
 Rewrite it (don't append) at the end of every session. The lasting overview is `context\CONTEXT.md`; history is in `context\session-log.md`.
 
-Last updated: 2026-12-15 (batch 9 live; batch 10 = Google Calendar import, on branch until Ali OKs)
+Last updated: 2026-12-15 (batches 9 + 10 live; Google Client ID added, sw v17)
 
 ## Where things stand
-- Live at https://nosilaax.github.io/MyPlanner/ up to batch 9 (7d27a70, sw v15; Ali's PC pulled). **Batch 10 (Google Calendar import, sw v16) is on branch `claude/pixel-world` until Ali OKs it.**
+- Live at https://nosilaax.github.io/MyPlanner/ up to batch 10 (8e795c6, sw v16; Ali's PC pulled). Then Ali's Google Client ID went into `app\js\google-config.js` (sw v17), so the Google import is switched on.
 - Batch 10: **Import from Google Calendar** (Settings › Connections; `js/gcal.js`): a one-time COPY into your own events (Ali, 2026-12-15), not a live link. Google's sign-in pop-up (no secret, no Supabase setup) → read events 1 month back to 12 months ahead → "Found 57 · 12 already imported. Import 45?" → they become normal synced events (with `gid`). Token is revoked right after. "Import again" skips every Google id ever imported (`state.data.gcalSeen`), even deleted ones. Client ID goes in `app\js\google-config.js` (public; Ali pastes it). Plus **Clean up calendar** (`js/cleanup.js`; Calendar "🧹 Clean up" + Settings): duplicate groups by name + description (exact copies pre-ticked), All events list with search + Google-only filter, bulk delete with a confirm. sw v16.
-- **Ali's Google setup** (steps sent in the thread): Google Cloud project, enable Calendar API, Google Auth Platform (External, Testing, test users ≤100), scope calendar.readonly, Web client with origins https://nosilaax.github.io + http://localhost:3000, paste Client ID.
+- **Ali's Google setup** (steps sent in the thread): Google Cloud project, enable Calendar API, Google Auth Platform (External, Testing, test users ≤100), scope calendar.readonly, Web client with origins https://nosilaax.github.io + http://localhost:3000. Client ID added 2026-12-15. If the import says "access blocked", check the Google account is on the test-users list and the origin is listed.
 - Batch 9 (Ali: push it all together once ready): **Mind Map tab** (`js/mindmap.js`: floating head, main/side thought balloons with physics, connect lines; `state.data.mindmap`), **Today's Timeline is now a 12 AM–12 AM schedule** (30-min slots, click or drag to quick-add, "More details…" opens the full event pop-up), **mini you walks flush on the Welcome card's bottom edge**, plus: the yard is bigger and closer (house sized from the character so the door is ~82% of your height; grass line lower), the character is bigger (`--me` 6/5/4/3 by screen size), and the character is chibi (head drawn 1.5x by `headPainter` in avatar.js, short body). Inside door scales too. sw.js v15. (Live.)
 - What shipped on 2026-12-15, oldest first:
   - Login screen + Primary Pop default theme (87f4bda).
@@ -22,9 +22,10 @@ Last updated: 2026-12-15 (batch 9 live; batch 10 = Google Calendar import, on br
 - Ali asked for the real Avatar: The Last Airbender characters; Claude can't make copyrighted characters or look-alikes, so all characters are original. Ali may draw their own sprites later (backlog).
 
 ## Next steps
-1. **Ali:** run step 4 of `context\supabase-setup.sql` in the Supabase SQL Editor (turns on live sync), then check Settings › Account & sync says "Auto sync is on (live)" on phone and laptop, and that an edit on one shows on the other.
-2. Take Ali's next batch of tweaks.
-3. **Ali:** Supabase Site URL = `https://nosilaax.github.io/MyPlanner/` (+ Redirect URLs); "Allow new users to sign up" ON if friends should make accounts.
+1. **Ali:** try Settings › Connections › Import from Google Calendar on the live app (laptop + phone).
+2. **Ali:** run step 4 of `context\supabase-setup.sql` in the Supabase SQL Editor (turns on live sync), then check Settings › Account & sync says "Auto sync is on (live)" on phone and laptop, and that an edit on one shows on the other.
+3. Take Ali's next batch of tweaks.
+4. **Ali:** Supabase Site URL = `https://nosilaax.github.io/MyPlanner/` (+ Redirect URLs); "Allow new users to sign up" ON if friends should make accounts.
 
 ## Open questions
 - None right now. Ideas not built (Homie Hangs, decorating inside, garden, more character themes, Ali's own sprites) are in `backlog.md`.

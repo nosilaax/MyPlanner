@@ -10,4 +10,4 @@
    in the app: MyPlanner doesn't need it.
    Empty = the "Connect Google Calendar" button explains it isn't set up yet.
    ===================================================================== */
-export const GOOGLE_CLIENT_ID = "";
+export const GOOGLE_CLIENT_ID = "938547871083-mre4dvqd34lcr0ou3l5itrnq0677a463.apps.googleusercontent.com";

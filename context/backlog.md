@@ -15,6 +15,7 @@ Part of the MyPlanner context. Ideas, not promises. Ali decides what's next.
 ## Ideas
 - Homie Hangs (visit friends' homes / hang out), decorating the inside of your house, planting the garden (e.g. as a reward for finished to-dos).
 - More character options (hats, outfits) and a character name.
+- Ali's own pixel sprites for character themes (Ali plans to draw them; e.g. upload a sprite sheet and use it in roamers.js).
 - Repeating events; reminders/notifications before an event.
 - Drag events on the timeline / calendar to change their time or day.
 - Saved board filters (e.g. "Groceries due this week").

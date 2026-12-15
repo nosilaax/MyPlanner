@@ -29,14 +29,21 @@ export const THEMES = [
   { id: "classic-dark",  name: "Classic Dark",  group: "Basic", sw: ["#60a5fa", "#0f172a", "#1e293b", "#e5e7eb"], bar: "#0f172a" },
   { id: "slate",         name: "Slate",         group: "Basic", sw: ["#475569", "#e9edf2", "#1e293b", "#ffffff"], bar: "#e9edf2" },
   // ---- Character themes: colors + little pixel characters roaming the screen (roamers.js).
-  // Four Elements: four original wanderers, one per element. `look` uses avatar.js's option
-  // numbers (e.g. hair 7 = Ponytail, outfit 2 = Jacket, topColor 0 = red). dur = seconds per trip.
+  // Four Elements: an elemental, lantern-lit world with original wandering characters.
+  // People use avatar.js option numbers in `look` (e.g. hair 8 = Bun, outfit 2 = Jacket,
+  // accessory 10 = Straw hat). `prop` = something they carry, `fx` = their element effect,
+  // `kind` "fox" / "crane" = little creatures drawn in roamers.js. dur = seconds per trip.
+  // decor "elements" = paper lanterns, far mountains, scroll headings and the element emblem.
   { id: "four-elements", name: "Four Elements", group: "Character", sw: ["#d9481e", "#1f7f8c", "#4f8a3a", "#b8d8e8"], bar: "#d9481e",
+    decor: "elements",
     roamers: [
-      { fx: "fire",  dur: 46, look: { skin: 3, build: 0, hair: 7, hairColor: 6, eyes: 7, eyeColor: 3, brows: 4, browColor: 0, nose: 0, mouth: 4, facial: 0, makeup: 0, accessory: 0, outfit: 2, topColor: 0, bottomColor: 1 } },
-      { fx: "water", dur: 38, look: { skin: 5, build: 1, hair: 9, hairColor: 1, eyes: 2, eyeColor: 1, brows: 1, browColor: 1, nose: 1, mouth: 0, facial: 0, makeup: 1, accessory: 0, outfit: 1, topColor: 7, bottomColor: 0 } },
-      { fx: "earth", dur: 58, look: { skin: 2, build: 2, hair: 8, hairColor: 2, eyes: 1, eyeColor: 2, brows: 2, browColor: 2, nose: 3, mouth: 3, facial: 0, makeup: 0, accessory: 4, outfit: 3, topColor: 3, bottomColor: 2 } },
-      { fx: "air",   dur: 32, look: { skin: 1, build: 1, hair: 4, hairColor: 4, eyes: 4, eyeColor: 4, brows: 1, browColor: 3, nose: 0, mouth: 1, facial: 0, makeup: 0, accessory: 0, outfit: 1, topColor: 8, bottomColor: 4 } }
+      { name: "Lantern keeper", fx: "fire",  prop: "lantern", dur: 52, look: { skin: 4, build: 0, hair: 8, hairColor: 0, eyes: 5, eyeColor: 3, brows: 3, browColor: 0, nose: 1, mouth: 0, facial: 0, makeup: 1, accessory: 0, outfit: 2, topColor: 0, bottomColor: 1 } },
+      { name: "Tide dancer",    fx: "water", dur: 40, look: { skin: 5, build: 1, hair: 9, hairColor: 1, eyes: 2, eyeColor: 1, brows: 1, browColor: 1, nose: 1, mouth: 1, facial: 0, makeup: 0, accessory: 7, outfit: 1, topColor: 7, bottomColor: 0 } },
+      { name: "Frost weaver",   fx: "ice",   dur: 60, look: { skin: 0, build: 1, hair: 6, hairColor: 5, eyes: 3, eyeColor: 1, brows: 1, browColor: 5, nose: 0, mouth: 3, facial: 0, makeup: 3, accessory: 0, outfit: 6, topColor: 8, bottomColor: 3 } },
+      { name: "Stone gardener", fx: "earth", dur: 66, look: { skin: 3, build: 4, hair: 2, hairColor: 2, eyes: 4, eyeColor: 2, brows: 2, browColor: 2, nose: 3, mouth: 0, facial: 4, makeup: 0, accessory: 10, outfit: 3, topColor: 3, bottomColor: 2 } },
+      { name: "Kite flyer",     fx: "air",   prop: "kite", dur: 34, look: { skin: 1, build: 5, hair: 10, hairColor: 6, eyes: 1, eyeColor: 0, brows: 1, browColor: 6, nose: 4, mouth: 5, facial: 0, makeup: 5, accessory: 0, outfit: 0, topColor: 2, bottomColor: 4 } },
+      { name: "Spirit fox",     fx: "fire",  kind: "fox", dur: 28 },
+      { name: "Paper crane",    fx: "air",   kind: "crane", dur: 45 }
     ] }
 ];
 export const DEFAULT_THEME = "primary-pop";
@@ -65,7 +72,7 @@ export function applyTheme(id, remember = true) {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) { meta.setAttribute("content", themeById(id).bar); }
   // Character themes bring their wandering characters; every other theme clears them.
-  setRoamers(id, themeById(id).roamers);
+  setRoamers(id, themeById(id));
   renderThemeMenu();
 }
 
@@ -73,7 +80,7 @@ function renderThemeMenu() {
   const menu = $("mp-theme-menu");
   const current = app.getAttribute("data-theme");
   menu.textContent = "";
-  [["Fun", "Fun ✦ pixel"], ["Character", "Character themes ✦ with roaming characters"], ["Basic", "Basic"]].forEach(([group, label]) => {
+  [["Fun", "Fun ✦ pixel"], ["Character", "Character themes"], ["Basic", "Basic"]].forEach(([group, label]) => {
     menu.appendChild(el("div", "mp-theme-group", label));
     const grid = el("div", "mp-theme-grid");
     THEMES.filter((t) => t.group === group).forEach((t) => {

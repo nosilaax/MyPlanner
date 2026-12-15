@@ -1446,7 +1446,7 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
    Each walks to the far side and back (mp-roam), turning around (mp-turn)
    exactly when it changes direction, and has its own element effect.
    ===================================================================== */
-.mp-roamers { position: fixed; left: 0; right: 0; bottom: 0; height: 64px; z-index: 4; pointer-events: none; overflow: hidden; }
+.mp-roamers { position: fixed; left: 0; right: 0; bottom: 0; height: 130px; z-index: 4; pointer-events: none; overflow: hidden; }
 .mp-roamers[hidden] { display: none; }
 .mp-roamer { position: absolute; bottom: 4px; left: 0; width: 34px; height: 48px;
   animation: mp-roam var(--dur, 40s) linear infinite alternate; animation-delay: var(--delay, 0s); }
@@ -1456,18 +1456,88 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
 .mp-roamer .leg-r, .mp-roamer .arm-l { animation: mp-step .34s steps(1) infinite reverse; }
 @keyframes mp-roam { from { left: -40px; } to { left: calc(100% + 6px); } }
 @keyframes mp-turn { 0% { transform: none; } 50% { transform: scaleX(-1); } }
-/* Element effects: little pixel bits that float off each wanderer */
-.mp-fx { position: absolute; width: 5px; height: 5px; opacity: 0; }
-.mp-fx.f1 { animation-delay: 0s; } .mp-fx.f2 { animation-delay: .6s; } .mp-fx.f3 { animation-delay: 1.2s; }
-.is-fire .mp-fx { left: 14px; bottom: 30px; background: #ff8a2b; box-shadow: 0 0 0 1px #ffd24a; animation: mp-ember 1.8s steps(6) infinite; }
-@keyframes mp-ember { 0% { opacity: 1; transform: translate(0, 0); } 100% { opacity: 0; transform: translate(-6px, -34px); } }
-.is-water .mp-fx { left: 24px; bottom: 26px; background: #3fb6d9; border-radius: 0 50% 50% 50%; animation: mp-drop 1.8s steps(6) infinite; }
-@keyframes mp-drop { 0% { opacity: 1; transform: translate(0, -12px); } 100% { opacity: 0; transform: translate(6px, 20px); } }
-.is-earth .mp-fx { left: 6px; bottom: 0; background: #8a6a3c; animation: mp-pebble 1.8s steps(6) infinite; }
-@keyframes mp-pebble { 0% { opacity: 1; transform: translate(0, 0); } 50% { transform: translate(-6px, -12px); } 100% { opacity: 0; transform: translate(-12px, 0); } }
-.is-air .mp-fx { left: 0; bottom: 18px; width: 9px; height: 3px; background: #ffffff; box-shadow: 0 0 0 1px #b8d8e8; animation: mp-gust 1.8s steps(6) infinite; }
-@keyframes mp-gust { 0% { opacity: 1; transform: translate(0, 0); } 100% { opacity: 0; transform: translate(-28px, -8px); } }
-/* The air wanderer floats a little instead of only walking */
-.is-air .mp-roamer-body { top: -6px; }
-@media (max-width: 700px) { .mp-roamers { bottom: calc(64px + env(safe-area-inset-bottom)); height: 54px; } .mp-roamer { width: 28px; height: 40px; } }
-@media (prefers-reduced-motion: reduce) { .mp-roamers { display: none; } }
+/* ---- Element effects ("bending" bits), 4 per character: .mp-fx.f1 … f4 ---- */
+.mp-fx { position: absolute; opacity: 0; pointer-events: none; }
+.mp-fx.f2 { animation-delay: .45s !important; } .mp-fx.f3 { animation-delay: .9s !important; } .mp-fx.f4 { animation-delay: 1.35s !important; }
+/* Fire: flickering flame tongues that leap up from the hand, yellow core + orange edge */
+.is-fire .mp-fx { left: 26px; bottom: 26px; width: 4px; height: 6px; background: #ffd24a; box-shadow: 0 0 0 1px #ff7a2b, 0 0 6px #ff7a2b;
+  animation: mp-flame 1.8s steps(8) infinite; }
+@keyframes mp-flame { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 40% { opacity: 1; transform: translate(4px, -14px) scale(1.4); }
+  100% { opacity: 0; transform: translate(-2px, -30px) scale(.5); } }
+/* Water: a ribbon of water that swirls around the dancer */
+.is-water .mp-fx { left: 2px; bottom: 10px; width: 30px; height: 14px; border: 3px solid #3fb6d9; border-color: #3fb6d9 transparent transparent transparent;
+  border-radius: 50%; animation: mp-ribbon 1.8s steps(8) infinite; }
+.is-water .mp-fx.f3, .is-water .mp-fx.f4 { width: 4px; height: 4px; border: 0; background: #9fe0e8; border-radius: 0 50% 50% 50%; left: 28px; bottom: 30px;
+  animation-name: mp-drop; }
+@keyframes mp-ribbon { 0% { opacity: 0; transform: translateY(8px) rotate(0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px) rotate(360deg); } }
+@keyframes mp-drop { 0% { opacity: 1; transform: translate(0, -10px); } 100% { opacity: 0; transform: translate(8px, 22px); } }
+/* Earth: little stone blocks pop up out of the ground and settle back */
+.is-earth .mp-fx { left: -8px; bottom: 0; width: 8px; height: 8px; background: #8a6a3c; box-shadow: inset -2px -2px 0 #5e4527, inset 2px 2px 0 #b08a55;
+  animation: mp-rock 1.8s steps(6) infinite; }
+.is-earth .mp-fx.f2 { left: 38px; } .is-earth .mp-fx.f3 { left: -16px; width: 6px; height: 6px; } .is-earth .mp-fx.f4 { left: 44px; width: 5px; height: 5px; }
+@keyframes mp-rock { 0% { opacity: 0; transform: translateY(8px); } 25% { opacity: 1; transform: translateY(-10px); } 70% { opacity: 1; transform: translateY(-6px); }
+  100% { opacity: 0; transform: translateY(6px); } }
+/* Air: spiraling gusts and a puff ring */
+.is-air .mp-fx { left: -4px; bottom: 16px; width: 10px; height: 3px; background: #fff; box-shadow: 0 0 0 1px #b8d8e8; animation: mp-gust 1.8s steps(8) infinite; }
+.is-air .mp-fx.f4 { left: 2px; bottom: -2px; width: 30px; height: 8px; background: none; border: 2px solid rgba(184, 216, 232, .9); border-radius: 50%; box-shadow: none;
+  animation-name: mp-ring; }
+@keyframes mp-gust { 0% { opacity: 1; transform: translate(0, 0) rotate(0); } 100% { opacity: 0; transform: translate(-30px, -14px) rotate(-200deg); } }
+@keyframes mp-ring { 0% { opacity: .9; transform: scale(.4); } 100% { opacity: 0; transform: scale(1.8); } }
+/* Ice: snowflakes drift down around the weaver, and a frosty glint */
+.is-ice .mp-fx { left: 4px; bottom: 50px; width: 5px; height: 5px; background:
+  linear-gradient(#e8f6ff, #e8f6ff) center / 5px 1px no-repeat, linear-gradient(#e8f6ff, #e8f6ff) center / 1px 5px no-repeat;
+  filter: drop-shadow(0 0 1px #5aa9d6); animation: mp-snow 2.4s steps(10) infinite; }
+.is-ice .mp-fx.f2 { left: 24px; } .is-ice .mp-fx.f3 { left: 14px; } .is-ice .mp-fx.f4 { left: 32px; }
+@keyframes mp-snow { 0% { opacity: 0; transform: translate(0, 0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(-8px, 44px); } }
+.is-air:not(.is-crane) .mp-roamer-body { top: -6px; }
+
+/* ---- Props ---- */
+.mp-prop { position: absolute; pointer-events: none; }
+.mp-prop svg { width: 100%; height: 100%; display: block; }
+.mp-prop.is-lantern { left: 26px; top: 26px; width: 11px; height: 22px; transform-origin: 50% 0; animation: mp-sway 1.2s steps(4) infinite alternate; }
+.mp-prop.is-lantern svg { filter: drop-shadow(0 0 4px rgba(255, 150, 60, .8)); }
+.mp-prop.is-kite { left: 30px; top: -64px; width: 22px; height: 28px; animation: mp-kite 2.4s steps(6) infinite alternate; }
+.mp-kite-string { position: absolute; left: 6px; top: 26px; width: 2px; height: 56px; transform-origin: 0 0; transform: rotate(32deg);
+  background: repeating-linear-gradient(180deg, #3b2f22 0 3px, transparent 3px 6px); }
+@keyframes mp-sway { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }
+@keyframes mp-kite { from { transform: translate(0, 0) rotate(-6deg); } to { transform: translate(6px, -8px) rotate(6deg); } }
+
+/* ---- Creatures ---- */
+.mp-roamer.is-fox { width: 36px; height: 24px; }
+.mp-roamer.is-fox .mp-roamer-body svg { width: 100%; height: 100%; display: block; }
+.mp-roamer.is-fox .mp-fx { left: 2px; bottom: 14px; }
+.mp-roamer.is-crane { bottom: auto; top: 6px; width: 36px; height: 24px; }
+.mp-roamers .mp-roamer.is-crane { position: fixed; top: 26vh; }
+.mp-roamer.is-crane .mp-roamer-body { animation: mp-turn calc(var(--dur, 40s) * 2) steps(1) infinite, mp-bird-bob 1.4s steps(2) infinite; }
+.mp-roamer.is-crane svg { width: 100%; height: 100%; display: block; }
+.mp-crane .w-down { animation: mp-flap .7s steps(1) infinite; } .mp-crane .w-up { animation: mp-flap .7s steps(1) infinite reverse; }
+.mp-roamer.is-crane .mp-fx { bottom: 6px; left: -6px; }
+
+/* ---- Scenery for "elements" ---- */
+.mp-decor { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.mp-lantern { position: absolute; top: 0; width: 22px; transform-origin: 50% 0; animation: mp-sway 2.6s ease-in-out infinite alternate; }
+.mp-lantern.l2 { animation-delay: -.8s; } .mp-lantern.l3 { animation-delay: -1.6s; } .mp-lantern.l4 { animation-delay: -2.2s; }
+.mp-lantern-cord { display: block; width: 2px; height: 14px; margin: 0 auto; background: #3b2f22; }
+.mp-lantern.l2 .mp-lantern-cord, .mp-lantern.l3 .mp-lantern-cord { height: 24px; }
+.mp-lantern svg { width: 22px; height: 34px; display: block; image-rendering: pixelated; filter: drop-shadow(0 0 8px rgba(255, 140, 60, .55)); }
+/* Mountains: two layers of stepped peaks + a mist band, drawn with gradients */
+.mp-mountains { position: absolute; left: 0; right: 0; bottom: 0; height: 180px; opacity: .55;
+  background:
+    linear-gradient(180deg, transparent 0 60%, rgba(255, 250, 240, .9) 100%),
+    conic-gradient(from 135deg at 18% 10%, transparent 0 25%, #a9c2b0 0 75%, transparent 0) 0 0 / 34% 100% no-repeat,
+    conic-gradient(from 135deg at 50% 30%, transparent 0 25%, #8fb0a2 0 75%, transparent 0) 30% 0 / 30% 100% no-repeat,
+    conic-gradient(from 135deg at 50% 0%, transparent 0 25%, #a9c2b0 0 75%, transparent 0) 72% 0 / 40% 100% no-repeat,
+    conic-gradient(from 135deg at 50% 40%, transparent 0 25%, #8fb0a2 0 75%, transparent 0) 100% 0 / 26% 100% no-repeat; }
+/* Scroll-style headings: a parchment strip with dark wooden rod ends */
+#mp-app[data-theme="four-elements"] .mp-h2 { background: #f1e2bd; padding: 6px 12px; border-left: 6px solid #6b4a2b; border-right: 6px solid #6b4a2b;
+  box-shadow: 0 2px 0 #d7c6a0; border-radius: 2px; }
+#mp-app[data-theme="four-elements"] .mp-hero-star { display: none; }
+/* Element emblem: 4 symbols in a diamond, top-right of the Welcome card, gently turning */
+.mp-emblem { position: absolute; top: 18px; right: 24px; width: 64px; height: 64px; pointer-events: none; animation: mp-spin 24s steps(48) infinite; }
+.mp-emblem span { position: absolute; width: 22px; height: 19px; }
+.mp-emblem span svg { width: 100%; height: 100%; display: block; }
+.mp-emblem-0 { left: 21px; top: 0; } .mp-emblem-1 { right: 0; top: 22px; } .mp-emblem-2 { left: 21px; bottom: 0; } .mp-emblem-3 { left: 0; top: 22px; }
+.mp-emblem span { animation: mp-spin 24s steps(48) infinite reverse; }
+@media (max-width: 700px) { .mp-roamers { bottom: calc(64px + env(safe-area-inset-bottom)); height: 110px; } .mp-roamer { width: 28px; height: 40px; }
+  .mp-lantern { display: none; } .mp-emblem { display: none; } }
+@media (prefers-reduced-motion: reduce) { .mp-roamers { display: none; } .mp-lantern, .mp-emblem, .mp-emblem span { animation: none; } }

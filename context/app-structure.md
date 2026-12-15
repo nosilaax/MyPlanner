@@ -30,7 +30,7 @@ Last verified: 2026-12-14 against the code in `app\`.
 | `js/avatar.js` | Your pixel character: every option (hair, eyes, colors…) and the code that draws it as an SVG. Saved as numbers in `state.data.avatar` |
 | `js/world.js` | Your pixel world after login: character creator, the yard (house, signs, walking), inside the house. Decides creator vs home vs straight to the planner |
 | `js/minime.js` | The little you in the planner: walks/emotes in the Welcome card and on top of the Board/Calendar cards, jumps on tab switch |
-| `js/roamers.js` | Character themes: the little pixel characters that wander along the bottom of the screen (theme's `roamers` list in themes.js; walking is CSS) |
+| `js/roamers.js` | Character themes: the pixel characters/creatures that wander along the bottom of the screen (theme's `roamers` list in themes.js; walking is CSS), their props and element effects, and the theme's scenery (`decor`: lanterns, mountains, emblem) |
 | `js/login.js` | The pixel login screen: loading / connect / sign in + new player / "LEVEL UP!" panes, tabs, animations, locks the app behind it |
 | `js/config.js` | Supabase Project URL + **publishable** key, published with the site (Ali pastes them; empty = the login screen asks). `config.example.js` is an old leftover, safe to delete |
 | `vendor/supabase.js` | Supabase JS library v2.120.0 (UMD copy, so it works offline). Loaded only when sync is set up |

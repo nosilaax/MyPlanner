@@ -143,7 +143,9 @@ export const OPTIONS = {
     { name: "Headphones", draw: (p) => { p(7, 1, 10, 1, "#2b2b33"); p(6, 2, 1, 5, "#2b2b33"); p(17, 2, 1, 5, "#2b2b33"); p(5, 7, 2, 4, "#1d4ed8"); p(17, 7, 2, 4, "#1d4ed8"); } },
     { name: "Flower", draw: (p) => { p(16, 2, 3, 3, "#ff7ac8"); p(17, 3, 1, 1, "#ffc93c"); p(15, 3, 1, 1, "#ff7ac8"); p(17, 1, 1, 1, "#ff7ac8"); } },
     { name: "Earrings", draw: (p) => { p(6, 10, 1, 2, "#ffc93c"); p(17, 10, 1, 2, "#ffc93c"); } },
-    { name: "Crown", top: true, draw: (p) => { p(7, 1, 10, 2, "#ffc93c"); p(7, 0, 1, 1, "#ffc93c"); p(11, 0, 2, 1, "#ffc93c"); p(16, 0, 1, 1, "#ffc93c"); p(11, 1, 2, 1, "#d62839"); } }
+    { name: "Crown", top: true, draw: (p) => { p(7, 1, 10, 2, "#ffc93c"); p(7, 0, 1, 1, "#ffc93c"); p(11, 0, 2, 1, "#ffc93c"); p(16, 0, 1, 1, "#ffc93c"); p(11, 1, 2, 1, "#d62839"); } },
+    // A wide woven sun hat (pointed top, wide brim). Added 2026-12-15 for the Four Elements theme.
+    { name: "Straw hat", top: true, draw: (p) => { p(11, 0, 2, 1, "#c9a14a"); p(9, 1, 6, 1, "#d9b35c"); p(7, 2, 10, 1, "#d9b35c"); p(5, 3, 14, 1, "#e3c272"); p(3, 4, 18, 1, "#c9a14a"); p(10, 1, 1, 1, "#b88a35"); p(8, 2, 1, 1, "#b88a35"); p(6, 3, 1, 1, "#b88a35"); } }
   ],
   outfit: [
     { name: "T-shirt" },

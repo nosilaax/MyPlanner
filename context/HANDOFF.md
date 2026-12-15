@@ -3,11 +3,12 @@
 **Read this first when picking up the work.** It's the short "where are we right now" note.
 Rewrite it (don't append) at the end of every session. The lasting overview is `context\CONTEXT.md`; history is in `context\session-log.md`.
 
-Last updated: 2026-12-15 (tweaks batch 5: Primary Pop Dark, character themes)
+Last updated: 2026-12-15 (tweaks batch 6: richer Four Elements theme)
 
 ## Where things stand
-- Live at https://nosilaax.github.io/MyPlanner/: up to batch 4 (8da242c). Batch 5 is on branch `claude/pixel-world` until Ali OKs it; check `git log` to see if main has it.
-- Batch 5: Primary Pop Dark theme; "Character themes" group in the Theme menu with Four Elements (original roaming pixel wanderers, `js/roamers.js`). sw.js v9.
+- Live at https://nosilaax.github.io/MyPlanner/: up to batch 5 (a1a50a9). Batch 6 is on branch `claude/pixel-world` until Ali OKs it; check `git log` to see if main has it.
+- Batch 6: section renamed "Character themes"; Four Elements got 7 original wanderers, better effects, lanterns, mountains, scroll headings, emblem. sw.js v10. (Ali wanted the show's real characters; can't do copyrighted characters, so they're original.)
+- Batch 5 (live): Primary Pop Dark theme; "Character themes" group in the Theme menu with Four Elements (original roaming pixel wanderers, `js/roamers.js`). sw.js v9.
 - Batch 3: card limit box fixed; character creator after sign-up (`js/avatar.js`, `js/world.js`); pixel home (yard, inside, signs); little you walking in the planner (`js/minime.js`); 🏠 header button; Settings › My character & pixel home. sw.js v7.
 - Ali has more tweaks coming.
 

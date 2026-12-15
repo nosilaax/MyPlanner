@@ -72,6 +72,8 @@ Keys starting with `_` are screen-only and never saved.
 - `#mp-world` (z-index 85) sits under the login (90); the planner behind it is `inert`. Scenes: maker / yard / inside. House, garden, sun, birds are SVG drawn in world.js; signs, ground, room are CSS.
 - To add a character option: add an entry to the list in `OPTIONS` (avatar.js); the creator picks it up. Saved values are indexes, checked by `normalizeAvatar`.
 - Mini you (minime.js): Home = inside the Welcome card, in the empty space right of the greeting/subline/chips (lane left edge measured from the text, needs 90 px). Board/Calendar, and Home when theres no room (phones) = on top of the header's colored bar, lands next to the nav tabs, taps pass through it. Nothing is resized for it.
+- Sizes: `--me` (art pixel size: 6 / 5 / 4 / 3 by screen) sets the character; `--house-w` is worked out from it so the door is about 82% of your height (capped by the sky height; may poke past phone edges). `--gf` = grass height as a part of the screen.
+- Chibi: avatar.js draws the head things through `headPainter` (head-grid numbers × 1.5, snapped to pixels); body is on the real grid from `BODY_TOP` (21).
 - Settings: Edit my character, Visit my pixel home, "Start at my pixel home" (`homeStart`), "Show my mini character" (`miniMe`), "Show the wandering characters in character themes" (`themeSprites`; scenery like lanterns stays). Header 🏠 button opens the yard.
 
 ## Behaviors worth knowing

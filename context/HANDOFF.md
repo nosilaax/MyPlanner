@@ -3,10 +3,11 @@
 **Read this first when picking up the work.** It's the short "where are we right now" note.
 Rewrite it (don't append) at the end of every session. The lasting overview is `context\CONTEXT.md`; history is in `context\session-log.md`.
 
-Last updated: 2026-12-15 (end of the tweaks session: batches 1–8 all live)
+Last updated: 2026-12-15 (batch 9: bigger pixel home + chibi character, waiting for Ali's OK)
 
 ## Where things stand
-- Live at https://nosilaax.github.io/MyPlanner/ with everything below (latest app commit f90f7a4, sw.js v13). Ali's PC folder was pulled up to f90f7a4.
+- Live at https://nosilaax.github.io/MyPlanner/ up to batch 8 (f90f7a4 + docs f397b9e). **Batch 9 is on branch `claude/pixel-world` until Ali OKs it** (check `git log` to see if main has it).
+- Batch 9: the yard is bigger and closer (house sized from the character so the door is ~82% of your height; grass line lower), the character is bigger (`--me` 6/5/4/3 by screen size), and the character is chibi (head drawn 1.5x by `headPainter` in avatar.js, short body). Inside door scales too. sw.js v14.
 - What shipped on 2026-12-15, oldest first:
   - Login screen + Primary Pop default theme (87f4bda).
   - Batches 1–2: "containers" → "categories", bucket badges, board categories + Filters, calendar events, Today's Timeline (20335da).

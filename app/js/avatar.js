@@ -10,11 +10,20 @@
    THE GRID
    The character is drawn on a 24 x 34 "pixel" grid; each pixel is a
    1 x 1 <rect>. The SVG is then scaled up with crisp (not blurry) edges.
-   Rough map (x across, y down):
-       y 0-5   top of hair / hats         y 16-24  shirt + arms
-       y 4-13  head (x 7-16)              y 22-30  pants / skirt
-       y 6-7   brows   y 8-9 eyes         y 31-32  shoes
-       y 10    nose    y 11-12 mouth
+
+   CHIBI LOOK (2026-12-15, Ali: "head bigger than the body")
+   The HEAD things (head, face, hair, hats) are still written in the
+   small "head grid" below, but they're drawn 1.5x bigger by headPainter()
+   (each rect is stretched around the middle and snapped to whole pixels).
+   The BODY is short and drawn straight on the real grid.
+   Head grid (what the hair/face/accessory numbers below use):
+       y 0-5   top of hair / hats         y 6-7   brows   y 8-9 eyes
+       y 4-13  head (x 7-16)              y 10    nose    y 11-12 mouth
+   Real grid after the 1.5x stretch: head + hair = y 0-21, x about 5-20.
+   Body on the real grid:
+       y 21-26 shirt + arms (hands at y 26)
+       y 24-25 pants waist / belt         y 26-30 legs
+       y 31-32 shoes
    Things are drawn back to front: hair that hangs BEHIND the body,
    then body, head, face, front hair, and accessories on top.
 
@@ -45,6 +54,23 @@ function painter() {
   p.svg = () => parts.join("");
   return p;
 }
+
+// The head painter: same as p(), but takes HEAD-grid numbers and draws them 1.5x bigger.
+// x is stretched around the middle (x 12), y from the top (y 0), and every edge is rounded
+// to a whole pixel, so the bigger head is still crisp pixel art (like zooming a picture
+// with "nearest neighbor"). Rects that round down to nothing are skipped.
+const HEAD_ZOOM = 1.5;
+function headPainter(p) {
+  const X = (x) => Math.round(12 + (x - 12) * HEAD_ZOOM);
+  const Y = (y) => Math.round(y * HEAD_ZOOM);
+  return (x, y, w, h, color, cls) => {
+    const x0 = X(x), x1 = X(x + w), y0 = Y(y), y1 = Y(y + h);
+    if (x1 > x0 && y1 > y0) { p(x0, y0, x1 - x0, y1 - y0, color, cls); }
+  };
+}
+
+// Where the body starts on the real grid (right under the big head's chin).
+const BODY_TOP = 21;
 
 /* ------------------------------------------------------------ the body shapes
    Each build says where the torso is (x = left edge, w = width) and how far
@@ -149,12 +175,13 @@ export const OPTIONS = {
   ],
   outfit: [
     { name: "T-shirt" },
-    { name: "Hoodie", draw: (p, c, b) => { p(b.x + 2, 16, b.w - 4, 1, shade(c.top, .25)); p(b.x + 3, 20, b.w - 6, 2, shade(c.top, .15)); p(11, 17, 1, 2, "#fff"); p(12, 17, 1, 2, "#fff"); }, long: true },
-    { name: "Jacket", draw: (p, c, b) => { p(11, 16, 2, 6, "#f4f1e8"); p(10, 16, 1, 6, shade(c.top, .3)); p(13, 16, 1, 6, shade(c.top, .3)); }, long: true },
-    { name: "Overalls", draw: (p, c, b) => { p(b.x + 2, 18, b.w - 4, 4, c.bottom); p(b.x + 2, 16, 1, 2, c.bottom); p(b.x + b.w - 3, 16, 1, 2, c.bottom); p(b.x + 3, 18, 1, 1, "#ffc93c"); p(b.x + b.w - 4, 18, 1, 1, "#ffc93c"); } },
+    // Outfit drawings get T = the top row of the shirt on the real grid (see BODY_TOP).
+    { name: "Hoodie", draw: (p, c, b, T) => { p(b.x + 2, T, b.w - 4, 1, shade(c.top, .25)); p(b.x + 3, T + 3, b.w - 6, 1, shade(c.top, .15)); p(11, T + 1, 1, 2, "#fff"); p(12, T + 1, 1, 2, "#fff"); }, long: true },
+    { name: "Jacket", draw: (p, c, b, T) => { p(11, T, 2, 4, "#f4f1e8"); p(10, T, 1, 4, shade(c.top, .3)); p(13, T, 1, 4, shade(c.top, .3)); }, long: true },
+    { name: "Overalls", draw: (p, c, b, T) => { p(b.x + 2, T + 1, b.w - 4, 3, c.bottom); p(b.x + 2, T, 1, 1, c.bottom); p(b.x + b.w - 3, T, 1, 1, c.bottom); p(b.x + 3, T + 1, 1, 1, "#ffc93c"); p(b.x + b.w - 4, T + 1, 1, 1, "#ffc93c"); } },
     { name: "Tank top", tank: true },
     { name: "Dress", dress: true },
-    { name: "Sweater", draw: (p, c, b) => { p(b.x, 19, b.w, 1, shade(c.top, .2)); p(b.x + 1, 17, b.w - 2, 1, shade(c.top, -.2)); }, long: true }
+    { name: "Sweater", draw: (p, c, b, T) => { p(b.x, T + 3, b.w, 1, shade(c.top, .2)); p(b.x + 1, T + 1, b.w - 2, 1, shade(c.top, -.2)); }, long: true }
   ],
   build: BUILDS,
   skin: SKIN.map((hex, i) => ({ name: "Tone " + (i + 1), color: hex })),
@@ -235,11 +262,14 @@ export function avatarParts(a) {
   const hair = OPTIONS.hair[a.hair];
   const acc = OPTIONS.accessory[a.accessory];
 
-  // 1. Hair that hangs behind the body (long hair, ponytail, pigtails).
-  if (hair.back) { hair.back(p, c); }
+  const h = headPainter(p);   // h() = draw in the head grid, 1.5x bigger (see the top of this file)
+  const T = BODY_TOP;         // top of the shirt
 
-  // 2. Legs (each its own group so CSS can make them walk), shoes.
-  const legTop = b.short ? 25 : 24;
+  // 1. Hair that hangs behind the body (long hair, ponytail, pigtails). Part of the big head.
+  if (hair.back) { hair.back(h, c); }
+
+  // 2. Legs (each its own group so CSS can make them walk), shoes. Short legs = chibi.
+  const legTop = b.short ? T + 6 : T + 5;
   const legColor = outfit.dress ? c.skin : c.bottom;
   [["leg-l", b.legs[0]], ["leg-r", b.legs[1]]].forEach(([cls, x]) => {
     p(x, legTop, 3, 31 - legTop, legColor, cls);
@@ -247,46 +277,45 @@ export function avatarParts(a) {
   });
 
   // 3. Arms: sleeve in the top color (long sleeves for some outfits), then skin, then the hand.
-  const sleeve = outfit.tank ? 0 : outfit.long ? 6 : 3;
+  const sleeve = outfit.tank ? 0 : outfit.long ? 4 : 2;
   [["arm-l", b.x - 2], ["arm-r", b.x + b.w]].forEach(([cls, x]) => {
-    p(x, 16, 2, 8, c.skin, cls);
-    if (sleeve) { p(x, 16, 2, sleeve, c.top, cls); }
-    p(x, 23, 2, 1, c.skinShade, cls);
+    p(x, T, 2, 6, c.skin, cls);
+    if (sleeve) { p(x, T, 2, sleeve, c.top, cls); }
+    p(x, T + 5, 2, 1, c.skinShade, cls);
   });
 
   // 4. Torso: top, then bottoms (or a dress), with corners trimmed for the Round build.
-  const torsoBottom = b.short ? 24 : 23;
-  p(b.x, 16, b.w, torsoBottom - 16, c.top);
-  if (outfit.tank) { p(b.x, 16, 2, 2, c.skin); p(b.x + b.w - 2, 16, 2, 2, c.skin); }
+  const torsoBottom = b.short ? T + 6 : T + 5;
+  p(b.x, T, b.w, torsoBottom - T, c.top);
+  if (outfit.tank) { p(b.x, T, 2, 1, c.skin); p(b.x + b.w - 2, T, 2, 1, c.skin); }
   if (outfit.dress) {
-    p(b.x - 1, 20, b.w + 2, 7, c.top);
-    p(b.x - 1, 26, b.w + 2, 1, shade(c.top, .2));
-    p(b.x, 19, b.w, 1, shade(c.top, .25));
+    p(b.x - 1, T + 3, b.w + 2, 5, c.top);
+    p(b.x - 1, T + 7, b.w + 2, 1, shade(c.top, .2));
+    p(b.x, T + 2, b.w, 1, shade(c.top, .25));
   } else {
     p(b.x, torsoBottom - 2, b.w, 2, c.bottom);
     p(b.x, torsoBottom - 2, b.w, 1, shade(c.bottom, .25));   // belt line
   }
   if (b.hips && !outfit.dress) { p(b.x - 1, torsoBottom - 2, b.w + 2, 3, c.bottom); }
-  if (b.round) { p(b.x - 1, 18, 1, 4, c.top); p(b.x + b.w, 18, 1, 4, c.top); }
-  if (outfit.draw) { outfit.draw(p, c, b); }
+  if (b.round) { p(b.x - 1, T + 1, 1, 3, c.top); p(b.x + b.w, T + 1, 1, 3, c.top); }
+  if (outfit.draw) { outfit.draw(p, c, b, T); }
 
-  // 5. Neck, head, ears.
-  p(10, 14, 4, 2, c.skinShade);
-  p(8, 4, 8, 10, c.skin); p(7, 5, 10, 8, c.skin);   // head with the corners cut (looks rounder)
-  p(6, 8, 1, 2, c.skin); p(17, 8, 1, 2, c.skin);
-  p(7, 12, 1, 2, c.skinShade); p(16, 12, 1, 2, c.skinShade);   // jaw shading
+  // 5. Head and ears (big: drawn with h). The chin sits right on the shirt, so no neck.
+  h(8, 4, 8, 10, c.skin); h(7, 5, 10, 8, c.skin);   // head with the corners cut (looks rounder)
+  h(6, 8, 1, 2, c.skin); h(17, 8, 1, 2, c.skin);
+  h(7, 12, 1, 2, c.skinShade); h(16, 12, 1, 2, c.skinShade);   // jaw shading
 
   // 6. Face: makeup under everything, then eyes, brows, nose, mouth, facial hair.
   const mk = OPTIONS.makeup[a.makeup];
-  if (mk.draw) { mk.draw(p, c); }
+  if (mk.draw) { mk.draw(h, c); }
   const eyes = OPTIONS.eyes[a.eyes];
-  if (eyes.draw) { eyes.draw(p, c); }
-  [OPTIONS.brows[a.brows], OPTIONS.nose[a.nose], OPTIONS.mouth[a.mouth], OPTIONS.facial[a.facial]].forEach((o) => { if (o.draw) { o.draw(p, c); } });
+  if (eyes.draw) { eyes.draw(h, c); }
+  [OPTIONS.brows[a.brows], OPTIONS.nose[a.nose], OPTIONS.mouth[a.mouth], OPTIONS.facial[a.facial]].forEach((o) => { if (o.draw) { o.draw(h, c); } });
 
   // 7. Front hair (hats hide most of it), then the accessory.
-  if (hair.front && !acc.top) { hair.front(p, c); }
-  if (hair.front && acc.top) { p(6, 5, 1, 3, c.hair); p(17, 5, 1, 3, c.hair); }   // a little hair peeking out under a hat
-  if (acc.draw) { acc.draw(p, c); }
+  if (hair.front && !acc.top) { hair.front(h, c); }
+  if (hair.front && acc.top) { h(6, 5, 1, 3, c.hair); h(17, 5, 1, 3, c.hair); }   // a little hair peeking out under a hat
+  if (acc.draw) { acc.draw(h, c); }
 
   return p.svg();
 }

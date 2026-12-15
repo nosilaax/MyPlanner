@@ -1189,13 +1189,22 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
    ===================================================================== */
 .mp-world { position: fixed; inset: 0; z-index: 85; overflow: hidden; font-family: var(--font-body); color: #1b1f3b;
   background: linear-gradient(180deg, #6fb6ff 0%, #a9d6ff 55%, #dff0ff 100%);
-  --ground: 30%;                           /* how tall the grass is */
-  --feet: calc(var(--ground) * .38);       /* where your character stands (from the bottom) */
-  --me: 4;                                 /* character size: each art "pixel" = 4 screen px */
+  --gf: .24;                               /* how tall the grass is, as a part of the screen (lower = the house is closer to you) */
+  --ground: calc(var(--gf) * 100%);
+  --feet: calc(var(--ground) * .34);       /* where your character stands (from the bottom) */
+  --me: 5;                                 /* character size: each art "pixel" = 5 screen px */
+  /* The house is sized FROM the character, so the door is a bit shorter than you
+     (door = 19/64 of the house's height; 164 x --me makes it about 82% of your height).
+     It can't be taller than the sky above the grass, and on phones it may poke past
+     the screen edges a little (only the bushes get cut off). */
+  --house-w: min(calc(164px * var(--me)), 125vw, calc((100vh * (1 - var(--gf)) - 64px) * 1.75));
   touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .mp-world[hidden] { display: none; }
 .mp-world.is-leaving { animation: mp-iris .7s steps(8) forwards; pointer-events: none; }
-@media (max-width: 700px), (max-height: 620px) { .mp-world { --me: 3; } }
+/* Character size per screen: big screens 6, laptops 5, short screens 4, phones 3. */
+@media (min-width: 1300px) and (min-height: 880px) { .mp-world { --me: 6; } }
+@media (max-height: 760px) { .mp-world { --me: 4; } }
+@media (max-width: 700px), (max-height: 560px) { .mp-world { --me: 3; } }
 .mp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 /* Chunky pixel button used all over the world */
@@ -1288,7 +1297,7 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
   border-top: 4px solid #2f9e4a; }
 /* The house sits on the grass line, in the middle. Its picture is 112 x 64 "pixels". */
 .mp-house { position: absolute; left: 50%; bottom: calc(var(--ground) - 6px); transform: translateX(-50%);
-  width: min(58vw, 560px, calc((100vh - var(--ground)) * 1.05)); aspect-ratio: 112 / 64; pointer-events: none; }
+  width: var(--house-w); aspect-ratio: 112 / 64; pointer-events: none; }
 .mp-house-art, .mp-house-art svg { width: 100%; height: 100%; display: block; }
 /* The path from the door down to the front of the grass */
 .mp-house::after { content: ""; position: absolute; top: 100%; left: 44%; width: 12%; height: calc(var(--ground) * 3);
@@ -1305,7 +1314,7 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
   font-family: var(--font-head); font-size: 8px; padding: 6px 8px; background: #1b1f3b; color: #fff; opacity: 0; pointer-events: none; }
 .mp-house-door:hover .mp-tip, .mp-house-door:focus-visible .mp-tip, .mp-inside-exit:hover .mp-tip, .mp-inside-exit:focus-visible .mp-tip { opacity: 1; }
 /* The empty garden bed, front left of the house */
-.mp-yard-garden { position: absolute; left: calc(50% - min(29vw, 280px) - 20px); bottom: calc(var(--ground) * .55); width: min(18vw, 170px); pointer-events: none; }
+.mp-yard-garden { position: absolute; right: calc(50% + var(--house-w) * .36); bottom: calc(var(--ground) * .45); width: calc(30px * var(--me)); pointer-events: none; z-index: 1; }
 .mp-yard-garden svg { width: 100%; height: auto; display: block; }
 
 /* Wooden arrow signs. The board is an arrow shape (clip-path), on a post. */
@@ -1348,9 +1357,9 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
 .mp-inside-note p { margin: 4px 0; }
 .mp-inside-soon { font-family: var(--font-head); font-size: 8px; line-height: 1.6; color: #d62839; }
 /* The door back outside, on the left wall */
-.mp-inside-exit { position: absolute; left: 6%; bottom: var(--floor); width: 74px; height: 120px; cursor: pointer; padding: 0;
+.mp-inside-exit { position: absolute; left: 6%; bottom: var(--floor); width: calc(18px * var(--me)); height: calc(29px * var(--me)); cursor: pointer; padding: 0;
   background: #8a5a2b; border: 6px solid #5e3a17; border-bottom: 0; box-shadow: inset -8px 0 0 #7a4c22; }
-.mp-inside-exit::after { content: ""; position: absolute; right: 10px; top: 56px; width: 8px; height: 8px; background: #ffc93c; }
+.mp-inside-exit::after { content: ""; position: absolute; right: 10px; top: 48%; width: 8px; height: 8px; background: #ffc93c; }
 .mp-inside-exit:hover, .mp-inside-exit:focus-visible { box-shadow: inset -8px 0 0 #7a4c22, 0 0 18px 6px rgba(255, 220, 120, .8); }
 .mp-world[data-scene="inside"] { --feet: calc(34% * .45); }
 
@@ -1389,14 +1398,13 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
   display: flex; justify-content: space-between; pointer-events: none; }
 .mp-world-pad .mp-px-btn { pointer-events: auto; font-size: 14px; padding: 10px 14px; touch-action: none; }
 @media (max-width: 700px) {
-  .mp-world { --ground: 34%; }
+  .mp-world { --gf: .30; }
   .mp-sign-board { min-width: 0; padding: 10px 14px; font-size: 8px; }
   .mp-sign.is-right .mp-sign-board { padding-right: 24px; }
   .mp-sign.is-left .mp-sign-board { padding-left: 24px; }
   .mp-sign-post { height: 36px; }
   .mp-sign.is-left { left: 1%; } .mp-sign.is-right { right: 1%; }
   .mp-sign { bottom: calc(var(--ground) * .62); }
-  .mp-house { width: min(72vw, 420px); }
   .mp-yard-garden { display: none; }
   .mp-yard-sun { width: 64px; height: 64px; right: 8%; top: 12%; }
   .mp-world-where { font-size: 9px; }
@@ -1494,7 +1502,7 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
 /* ---- Props ---- */
 .mp-prop { position: absolute; pointer-events: none; }
 .mp-prop svg { width: 100%; height: 100%; display: block; }
-.mp-prop.is-lantern { left: 26px; top: 26px; width: 11px; height: 22px; transform-origin: 50% 0; animation: mp-sway 1.2s steps(4) infinite alternate; }
+.mp-prop.is-lantern { left: 26px; top: 30px; width: 11px; height: 22px; transform-origin: 50% 0; animation: mp-sway 1.2s steps(4) infinite alternate; }
 .mp-prop.is-lantern svg { filter: drop-shadow(0 0 4px rgba(255, 150, 60, .8)); }
 .mp-prop.is-kite { left: 30px; top: -64px; width: 22px; height: 28px; animation: mp-kite 2.4s steps(6) infinite alternate; }
 .mp-kite-string { position: absolute; left: 6px; top: 26px; width: 2px; height: 56px; transform-origin: 0 0; transform: rotate(32deg);

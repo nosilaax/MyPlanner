@@ -2,6 +2,8 @@
 
 Part of the MyPlanner context. Newest first.
 
+- **2026-12-15 · Chibi head = the old head drawn 1.5x bigger, not a redraw.** Every hair, face and hat option keeps working; edges are rounded to whole pixels so it stays crisp. The body was redrawn short. The house is sized from the character (Ali: the door should be only a bit smaller than you).
+
 - **2026-12-15 · Moving a category to the other tab merges by name.** If This Week already has "Groceries" (or the same card's category) and you move Today's "Groceries" there, the to-dos join the existing one instead of making a second. Otherwise the category itself moves. (Claude's call, easy to change.)
 - **2026-12-15 · "Refresh app" saves and syncs before reloading** so nothing typed is lost, and waits at most 6 s for sync + 3 s for the update check, so it never hangs offline.
 - **2026-12-15 · Hiding character-theme walkers keeps the scenery** (lanterns, mountains, emblem): the switch is only for the moving characters.

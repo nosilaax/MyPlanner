@@ -3,16 +3,17 @@
 **Read this first when picking up the work.** It's the short "where are we right now" note.
 Rewrite it (don't append) at the end of every session. The lasting overview is `context\CONTEXT.md`; history is in `context\session-log.md`.
 
-Last updated: 2026-12-15 (tweaks batch 4: creator only for new accounts, mini character placement)
+Last updated: 2026-12-15 (tweaks batch 5: Primary Pop Dark, character themes)
 
 ## Where things stand
-- Live at https://nosilaax.github.io/MyPlanner/: login + Primary Pop (87f4bda), batches 1 + 2 (20335da), batch 3 (345a0ab). Batch 4 is on branch `claude/pixel-world` until Ali OKs it; check `git log` to see if main has it.
-- Batch 4: creator only after NEW PLAYER sign-up; mini you walks in the empty space of the Welcome card, and on the header's colored bar on Board/Calendar (no layout changes). sw.js v8.
+- Live at https://nosilaax.github.io/MyPlanner/: up to batch 4 (8da242c). Batch 5 is on branch `claude/pixel-world` until Ali OKs it; check `git log` to see if main has it.
+- Batch 5: Primary Pop Dark theme; "Character themes" group in the Theme menu with Four Elements (original roaming pixel wanderers, `js/roamers.js`). sw.js v9.
 - Batch 3: card limit box fixed; character creator after sign-up (`js/avatar.js`, `js/world.js`); pixel home (yard, inside, signs); little you walking in the planner (`js/minime.js`); 🏠 header button; Settings › My character & pixel home. sw.js v7.
 - Ali has more tweaks coming.
 
 ## Next steps
-1. Ali tries the character + home on the computer and phone and gives feedback.
+1. Ali tries the new themes and gives feedback (more character themes can be added; see roamers.js header).
+1b. Ali's own to-do: make sure sync is live between phone and laptop.
 2. Take Ali's next batch of tweaks.
 3. **Ali:** Supabase "Allow new users to sign up" ON if friends should make accounts; Site URL = `https://nosilaax.github.io/MyPlanner/` (+ Redirect URLs).
 

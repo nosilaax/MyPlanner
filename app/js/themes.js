@@ -11,12 +11,15 @@
    ===================================================================== */
 import { app, $, el, icon } from "./utils.js";
 import { state, save, LS_THEME } from "./store.js";
+import { setRoamers } from "./roamers.js";
 
 // sw = the 4 colors shown in the little preview square in the menu.
 export const THEMES = [
   // Primary Pop: red, blue, yellow + green, like an old game console. The default theme,
   // and the login screen always uses it (see login.js).
   { id: "primary-pop",   name: "Primary Pop",   group: "Fun",   sw: ["#d62839", "#1d4ed8", "#ffc93c", "#2a9d4b"], bar: "#1d4ed8" },
+  // Primary Pop Dark: the same four colors on a navy night sky (added 2026-12-15).
+  { id: "primary-pop-dark", name: "Primary Pop Dark", group: "Fun", sw: ["#ff4d5e", "#6f9bff", "#ffd24a", "#0f1430"], bar: "#0f1430" },
   { id: "pixel-pink",    name: "Pixel Pink",    group: "Fun",   sw: ["#ff4fa3", "#ffc9e3", "#c2185b", "#fff8fc"], bar: "#ff4fa3" },
   { id: "arcade-night",  name: "Arcade Night",  group: "Fun",   sw: ["#ff5ccf", "#4de8ff", "#ffe066", "#1a1033"], bar: "#1a1033" },
   { id: "mint-arcade",   name: "Mint Arcade",   group: "Fun",   sw: ["#14b386", "#c4f0e0", "#0b6e53", "#ffd166"], bar: "#14b386" },
@@ -24,12 +27,22 @@ export const THEMES = [
   { id: "ocean-quest",   name: "Ocean Quest",   group: "Fun",   sw: ["#2f80ed", "#56ccf2", "#1b4f9c", "#fbfdff"], bar: "#2f80ed" },
   { id: "classic-light", name: "Classic Light", group: "Basic", sw: ["#2563eb", "#f4f6f8", "#1f2937", "#ffffff"], bar: "#f4f6f8" },
   { id: "classic-dark",  name: "Classic Dark",  group: "Basic", sw: ["#60a5fa", "#0f172a", "#1e293b", "#e5e7eb"], bar: "#0f172a" },
-  { id: "slate",         name: "Slate",         group: "Basic", sw: ["#475569", "#e9edf2", "#1e293b", "#ffffff"], bar: "#e9edf2" }
+  { id: "slate",         name: "Slate",         group: "Basic", sw: ["#475569", "#e9edf2", "#1e293b", "#ffffff"], bar: "#e9edf2" },
+  // ---- Character themes: colors + little pixel characters roaming the screen (roamers.js).
+  // Four Elements: four original wanderers, one per element. `look` uses avatar.js's option
+  // numbers (e.g. hair 7 = Ponytail, outfit 2 = Jacket, topColor 0 = red). dur = seconds per trip.
+  { id: "four-elements", name: "Four Elements", group: "Character", sw: ["#d9481e", "#1f7f8c", "#4f8a3a", "#b8d8e8"], bar: "#d9481e",
+    roamers: [
+      { fx: "fire",  dur: 46, look: { skin: 3, build: 0, hair: 7, hairColor: 6, eyes: 7, eyeColor: 3, brows: 4, browColor: 0, nose: 0, mouth: 4, facial: 0, makeup: 0, accessory: 0, outfit: 2, topColor: 0, bottomColor: 1 } },
+      { fx: "water", dur: 38, look: { skin: 5, build: 1, hair: 9, hairColor: 1, eyes: 2, eyeColor: 1, brows: 1, browColor: 1, nose: 1, mouth: 0, facial: 0, makeup: 1, accessory: 0, outfit: 1, topColor: 7, bottomColor: 0 } },
+      { fx: "earth", dur: 58, look: { skin: 2, build: 2, hair: 8, hairColor: 2, eyes: 1, eyeColor: 2, brows: 2, browColor: 2, nose: 3, mouth: 3, facial: 0, makeup: 0, accessory: 4, outfit: 3, topColor: 3, bottomColor: 2 } },
+      { fx: "air",   dur: 32, look: { skin: 1, build: 1, hair: 4, hairColor: 4, eyes: 4, eyeColor: 4, brows: 1, browColor: 3, nose: 0, mouth: 1, facial: 0, makeup: 0, accessory: 0, outfit: 1, topColor: 8, bottomColor: 4 } }
+    ] }
 ];
 export const DEFAULT_THEME = "primary-pop";
 // The login screen's look. It's always this theme, whoever last used the device.
 export const LOGIN_THEME = "primary-pop";
-export const DARK_THEMES = ["arcade-night", "classic-dark"];
+export const DARK_THEMES = ["arcade-night", "classic-dark", "primary-pop-dark"];
 
 export function themeById(id) { return THEMES.find((t) => t.id === id); }
 export function isDarkTheme() { return DARK_THEMES.indexOf(app.getAttribute("data-theme")) >= 0; }
@@ -51,6 +64,8 @@ export function applyTheme(id, remember = true) {
   // The phone's status bar color follows the theme.
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) { meta.setAttribute("content", themeById(id).bar); }
+  // Character themes bring their wandering characters; every other theme clears them.
+  setRoamers(id, themeById(id).roamers);
   renderThemeMenu();
 }
 
@@ -58,8 +73,8 @@ function renderThemeMenu() {
   const menu = $("mp-theme-menu");
   const current = app.getAttribute("data-theme");
   menu.textContent = "";
-  ["Fun", "Basic"].forEach((group) => {
-    menu.appendChild(el("div", "mp-theme-group", group === "Fun" ? "Fun ✦ pixel" : "Basic"));
+  [["Fun", "Fun ✦ pixel"], ["Character", "Character themes ✦ with roaming characters"], ["Basic", "Basic"]].forEach(([group, label]) => {
+    menu.appendChild(el("div", "mp-theme-group", label));
     const grid = el("div", "mp-theme-grid");
     THEMES.filter((t) => t.group === group).forEach((t) => {
       const b = el("button", "mp-theme-opt" + (t.id === current ? " is-on" : ""));

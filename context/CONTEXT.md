@@ -20,7 +20,8 @@ Forked from the work MyPlanner (Dataiku + Azure DevOps), which still lives on at
 - **R4 Calendar** (new): month grid with **events**, cards + reminders, filters, "Titles / More details" switch for the bubbles, **+ Event** (description, time, location, multi-day, category, color), day list with quick add (reminder or card), arrow-key navigation.
 - **R4b Today's Timeline** (Home, under To-Dos + Reminders): today's events on an hour grid, all-day ones on top, red "now" line, + Event.
 - **R4c Character + pixel home** (2026-12-15): after sign-up you make a pixel character, then land outside your house (walk around, go inside, "MyPlanner" sign into the app, "Homie Hangs" coming soon). A little you walks and emotes in the planner's headers and jumps between tabs.
-- **R5 Themes:** 9 themes; **Primary Pop** (red/blue/yellow/green) is the default and the login screen's look (added 2026-12-15). Pixel Pink and the other 7 are still in the Theme menu.
+- **R5b Character themes** (2026-12-15): a Theme menu section whose themes add pixel characters roaming the bottom of the screen. First one: **Four Elements** (original fire / water / earth / air wanderers with little element effects).
+- **R5 Themes:** 9 themes; **Primary Pop** (red/blue/yellow/green) is the default and the login screen's look (added 2026-12-15). Pixel Pink and the other 7 are still in the Theme menu. **Primary Pop Dark** added 2026-12-15.
 - **R6 Phone-friendly + installable:** bottom tab bar on phones, offline via service worker, home-screen icon. Built so it can later be wrapped as a native app.
 - **R7 Your data stays yours:** everything is saved on the device first (works offline); Settings has backup download/restore.
 - **R8 Accounts + sync:** a pixel login screen (sign in / create account, "Stay signed in") comes up before anything else. Each account has its own private planner in Supabase (Row Level Security: you only ever see your own). Signing out clears the device.

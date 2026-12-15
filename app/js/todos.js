@@ -19,7 +19,7 @@
    simple and reliable. To keep it pleasant, it remembers what you were
    typing and where your cursor was (matched by each element's data-key).
    ===================================================================== */
-import { app, $, el, uid, sel, clamp, popButton, colorRow, placeUnder, inkFor, strongFor } from "./utils.js";
+import { app, $, el, uid, sel, clamp, popButton, colorRow, placeUnder, inkFor, strongFor, toast } from "./utils.js";
 import { state, save, MAX_BOXES } from "./store.js";
 import { renderStats, confetti } from "./home.js";
 import { findCard, isCardDone } from "./board.js";
@@ -483,6 +483,32 @@ function moveBoxBefore(id, beforeId) {
 }
 
 // Deleting a category keeps its to-dos: they move to the running list.
+// Moves a whole category, with all its to-dos, to the other tab (Today ⇄ This Week).
+// If that tab already has a category with the same name (or the same board card), the
+// to-dos join that one instead, so you never end up with two of the same.
+function moveBoxToOtherTab(b) {
+  const from = b.list, to = from === "daily" ? "weekly" : "daily";
+  const twin = boxesFor(to).find((o) => isCardBox(b) ? (isCardBox(o) && o.card === b.card)
+    : (!isCardBox(o) && o.title.toLowerCase() === b.title.toLowerCase()));
+  // Take this category's to-dos out of this tab's list (keeping their order)…
+  const moving = itemsIn(from, b.id);
+  state.data.todos[from] = state.data.todos[from].filter((t) => (t.box || "") !== b.id);
+  if (twin) {
+    // …and add them to the matching category over there; this one goes away.
+    moving.forEach((t) => { t.box = twin.id; });
+    state.data.todos.boxes.splice(state.data.todos.boxes.indexOf(b), 1);
+  } else {
+    // …and move the category itself, to the bottom of the other tab's categories.
+    const boxes = state.data.todos.boxes;
+    boxes.splice(boxes.indexOf(b), 1);
+    b.list = to;
+    boxes.push(b);
+  }
+  state.data.todos[to] = state.data.todos[to].concat(moving);
+  toast("Moved “" + b.title + "” to " + (to === "weekly" ? "This Week" : "Today") + (twin ? " (joined the one already there)" : "") + ".");
+  changed();
+}
+
 function deleteBox(b) {
   state.data.todos.boxes = state.data.todos.boxes.filter((o) => o !== b);
   state.data.todos[b.list].forEach((t) => { if (t.box === b.id) { t.box = ""; } });
@@ -712,6 +738,12 @@ function renderBoxPop(p, b) {
       tpop.form = { title: b.title }; tpop.confirm = false; renderTodoPop(); focusTodoPop(".mp-cat-form input");
     }));
   }
+  // Send the whole category (with its to-dos) to the other tab.
+  const otherTab = b.list === "daily" ? "weekly" : "daily";
+  p.appendChild(popButton(otherTab === "weekly" ? "→  Move category to This Week" : "→  Move category to Today", "mp-menu-item", () => {
+    closeTodoPop(false);
+    moveBoxToOtherTab(b);
+  }));
   p.appendChild(el("div", "mp-pop-label", "Color"));
   p.appendChild(colorRow(b.color, (c) => { b.color = c; renderTodos(); renderTodoPop(); save(); }));
   if (tpop.confirm) {

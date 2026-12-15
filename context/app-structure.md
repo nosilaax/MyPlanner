@@ -76,6 +76,7 @@ Keys starting with `_` are screen-only and never saved.
 
 ## Behaviors worth knowing
 - **Card categories:** a to-do category linked to a card is that card's checklist (card shows `2/5`). Title follows the card. Greys out when the card is in a Done bucket or deleted. Steps can also be added from the card editor (goes to the Today category, created if needed).
+- **Moving a category between tabs:** the category ⋯ menu has "Move category to This Week" (or "to Today"). The category and all its to-dos move. If the other tab already has the same card's category, or a category with the same name, the to-dos join that one instead (`moveBoxToOtherTab` in todos.js).
 - **Bucket header badges:** the first non-Done bucket is "to do" (yellow square, ✎), other non-Done buckets are "doing" (blue square, ▶), Done buckets are green (✓). A bucket with its own color keeps it for the square. Decided in `renderBoard` (board.js), colors are `--stage-*` in style.css.
 - **Done buckets:** cards there are "finished": no due warnings, not counted in "cards in progress", linked categories grey out. Starter buckets: To Do, Doing, Done (Done flagged).
 - **"cards in progress"** = cards not in the first bucket and not in a Done bucket. **"due today"** = reminders + unfinished cards dated today or earlier.

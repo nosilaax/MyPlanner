@@ -3,30 +3,32 @@
 **Read this first when picking up the work.** It's the short "where are we right now" note.
 Rewrite it (don't append) at the end of every session. The lasting overview is `context\CONTEXT.md`; history is in `context\session-log.md`.
 
-Last updated: 2026-12-15 (tweaks batch 8: Refresh app button + move categories between tabs)
+Last updated: 2026-12-15 (end of the tweaks session: batches 1–8 all live)
 
 ## Where things stand
-- Live at https://nosilaax.github.io/MyPlanner/: up to batch 7 (9839dec). Batch 8 is on branch `claude/pixel-world` until Ali OKs it; check `git log` to see if main has it.
-- Batch 8: Settings › Refresh app (sync, update, reload); category ⋯ menu › "Move category to This Week / Today" (moves the category and all its to-dos; merges into a same-named category there). sw.js v13.
-- Batch 7 (live): Settings switch to hide character-theme walkers; auto sync (Realtime live updates, 20 s checks, sync on focus, upload on hide). sw.js v11.
-- Batch 6 (live): section renamed "Character themes"; Four Elements got 7 original wanderers, better effects, lanterns, mountains, scroll headings, emblem. sw.js v10. (Ali wanted the show's real characters; can't do copyrighted characters, so they're original.)
-- Batch 5 (live): Primary Pop Dark theme; "Character themes" group in the Theme menu with Four Elements (original roaming pixel wanderers, `js/roamers.js`). sw.js v9.
-- Batch 3: card limit box fixed; character creator after sign-up (`js/avatar.js`, `js/world.js`); pixel home (yard, inside, signs); little you walking in the planner (`js/minime.js`); 🏠 header button; Settings › My character & pixel home. sw.js v7.
-- Ali has more tweaks coming.
+- Live at https://nosilaax.github.io/MyPlanner/ with everything below (latest app commit f90f7a4, sw.js v13). Ali's PC folder was pulled up to f90f7a4.
+- What shipped on 2026-12-15, oldest first:
+  - Login screen + Primary Pop default theme (87f4bda).
+  - Batches 1–2: "containers" → "categories", bucket badges, board categories + Filters, calendar events, Today's Timeline (20335da).
+  - Batch 3: character creator, pixel home, mini you (345a0ab).
+  - Batch 4: creator only for new accounts; mini you uses empty space / the header bar, never resizes anything (8da242c).
+  - Batch 5: Primary Pop Dark; "Character themes" group with Four Elements (a1a50a9).
+  - Batch 6: richer Four Elements (7 original wanderers, lanterns, mountains, emblem) (3f7711c).
+  - Batch 7: Settings switch to hide theme wanderers; auto sync with Supabase Realtime (9839dec).
+  - Batch 8: Settings › Refresh app; move a whole category between Today and This Week (f90f7a4).
+- Ali asked for the real Avatar: The Last Airbender characters; Claude can't make copyrighted characters or look-alikes, so all characters are original. Ali may draw their own sprites later (backlog).
 
 ## Next steps
-1. Ali tries the new themes and gives feedback (more character themes can be added; see roamers.js header).
-1b. **Ali:** run step 4 of `context\supabase-setup.sql` in the Supabase SQL Editor (turns on live updates), then check Settings › Account & sync says "Auto sync is on (live)" on phone and laptop.
+1. **Ali:** run step 4 of `context\supabase-setup.sql` in the Supabase SQL Editor (turns on live sync), then check Settings › Account & sync says "Auto sync is on (live)" on phone and laptop, and that an edit on one shows on the other.
 2. Take Ali's next batch of tweaks.
-3. **Ali:** Supabase "Allow new users to sign up" ON if friends should make accounts; Site URL = `https://nosilaax.github.io/MyPlanner/` (+ Redirect URLs).
+3. **Ali:** Supabase Site URL = `https://nosilaax.github.io/MyPlanner/` (+ Redirect URLs); "Allow new users to sign up" ON if friends should make accounts.
 
 ## Open questions
-- None right now. (Ali confirmed: pixel home every time, with the Settings switch.)
-- Ideas not built: Homie Hangs itself, decorating inside, garden. In `backlog.md`.
+- None right now. Ideas not built (Homie Hangs, decorating inside, garden, more character themes, Ali's own sprites) are in `backlog.md`.
 
 ## Reminders for whoever picks this up
-- Claude never writes the Supabase key into any file, doc or memory (Ali pastes it into config.js). The secret/service_role key never goes anywhere near the app.
-- Changed app files? Bump `CACHE_VERSION` in `app\sw.js`; new JS file goes in `APP_FILES`.
+- Claude never writes the Supabase key into any file, doc or memory (Ali pastes it into config.js). The secret/service_role key never goes anywhere near the app. Never overwrite `app\js\config.js` on Ali's PC.
+- Changed app files? Bump `CACHE_VERSION` in `app\sw.js` (now v13); new JS file goes in `APP_FILES`. New saved fields go in `normalize()` in store.js.
 - The repo is public: no secret keys, backups or personal data in commits. (The publishable key in config.js is fine and intended.)
-- Don't overwrite `app\js\config.js` from a work copy: the one on Ali's PC has the real values.
-- Folder tools can write files to Ali's PC; git commit/push goes through a Remote Control session there.
+- Ask Ali before pushing to `main` (it updates the live app). Flow used this session: commit to branch `claude/pixel-world`, show Ali, push to main on their OK, then `git pull` on Ali's PC.
+- Characters in themes must be original designs.

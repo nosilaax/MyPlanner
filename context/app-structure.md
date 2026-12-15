@@ -1,7 +1,7 @@
 # App structure — MyPlanner (personal)
 
 Part of the MyPlanner context. Read `context\CONTEXT.md` first.
-Last verified: 2026-12-14 against the code in `app\`.
+Last verified: 2026-12-15 against the code in `app\` (sw.js v13).
 
 ## Files (`app\`)
 | File | What it does |
@@ -16,7 +16,7 @@ Last verified: 2026-12-14 against the code in `app\`.
 | `js/store.js` | **The data seam.** `state.data`, `normalize()` (cleans any loaded data), `save()`/`flush()`/`load()` (localStorage) |
 | `js/files.js` | Attachment bytes in IndexedDB (`putFile`, `getFile`, `deleteFile`), base64 helpers for backups |
 | `js/utils.js` | Shared helpers: elements, dates, `dueStatus()` (Coming up/Due/Overdue rule), toasts, colors |
-| `js/themes.js` | Theme list + menu, background stars |
+| `js/themes.js` | Theme list + menu (groups: Fun, Character themes, Basic), background stars, `DARK_THEMES`, `refreshThemeExtras()` |
 | `js/home.js` | Greeting, stat chips, confetti |
 | `js/todos.js` | To-dos and to-do categories (in the code: "boxes") |
 | `js/notes.js` | Sticky-note reminders |
@@ -25,7 +25,7 @@ Last verified: 2026-12-14 against the code in `app\`.
 | `js/calendar.js` | Month grid + day list (events, cards, reminders), Titles / More details switch |
 | `js/events.js` | Calendar events: the event editor pop-up, helpers for drawing them, Home's Today's Timeline |
 | `js/cats.js` | The ONE category list (Home's "My own" to-do categories), shared by cards and events; rename/delete follow-through; the category picker |
-| `js/settings.js` | Name, backup download/restore, storage info |
+| `js/settings.js` | Name, backup download/restore, storage info, character/home switches, **Refresh app** (`refreshApp`: save, sync up to 6 s, ask the service worker for new files up to 3 s, reload) |
 | `js/sync.js` | Supabase: connect (config.js, or URL + key typed on the login screen), sign in / create account / sign out, "stay signed in", clearing the device on sign-out, upload/download with version numbers, conflicts, attachments in Storage, the Settings › Sync panel |
 | `js/avatar.js` | Your pixel character: every option (hair, eyes, colors…) and the code that draws it as an SVG. Saved as numbers in `state.data.avatar` |
 | `js/world.js` | Your pixel world after login: character creator, the yard (house, signs, walking), inside the house. Decides creator vs home vs straight to the planner |
@@ -72,7 +72,7 @@ Keys starting with `_` are screen-only and never saved.
 - `#mp-world` (z-index 85) sits under the login (90); the planner behind it is `inert`. Scenes: maker / yard / inside. House, garden, sun, birds are SVG drawn in world.js; signs, ground, room are CSS.
 - To add a character option: add an entry to the list in `OPTIONS` (avatar.js); the creator picks it up. Saved values are indexes, checked by `normalizeAvatar`.
 - Mini you (minime.js): Home = inside the Welcome card, in the empty space right of the greeting/subline/chips (lane left edge measured from the text, needs 90 px). Board/Calendar, and Home when theres no room (phones) = on top of the header's colored bar, lands next to the nav tabs, taps pass through it. Nothing is resized for it.
-- Settings: Edit my character, Visit my pixel home, "Start at my pixel home" (`homeStart`), "Show my mini character" (`miniMe`). Header 🏠 button opens the yard.
+- Settings: Edit my character, Visit my pixel home, "Start at my pixel home" (`homeStart`), "Show my mini character" (`miniMe`), "Show the wandering characters in character themes" (`themeSprites`; scenery like lanterns stays). Header 🏠 button opens the yard.
 
 ## Behaviors worth knowing
 - **Card categories:** a to-do category linked to a card is that card's checklist (card shows `2/5`). Title follows the card. Greys out when the card is in a Done bucket or deleted. Steps can also be added from the card editor (goes to the Today category, created if needed).

@@ -2,6 +2,10 @@
 
 Part of the MyPlanner context. Newest first.
 
+- **2026-12-15 · Moving a category to the other tab merges by name.** If This Week already has "Groceries" (or the same card's category) and you move Today's "Groceries" there, the to-dos join the existing one instead of making a second. Otherwise the category itself moves. (Claude's call, easy to change.)
+- **2026-12-15 · "Refresh app" saves and syncs before reloading** so nothing typed is lost, and waits at most 6 s for sync + 3 s for the update check, so it never hangs offline.
+- **2026-12-15 · Hiding character-theme walkers keeps the scenery** (lanterns, mountains, emblem): the switch is only for the moving characters.
+
 - **2026-12-15 · One shared category list = Home's to-do categories.** Ali asked for a board "category" synced with the to-do list. Rather than a third list, cards and events store a category NAME from Home's "My own" to-do categories; new ones made from a card/event appear on Home. (Sticky-note categories stay separate.)
 - **2026-12-15 · Events are their own thing** (`state.data.events`), not cards: they have times, places and can span days. Calendar shows them first; Home shows today's on a timeline.
 - **2026-12-15 · Red "+" in each bucket header opens the card editor** for that bucket (replaced the quick-add box at the bottom, at Ali's request).

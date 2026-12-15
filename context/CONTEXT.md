@@ -1,30 +1,31 @@
 # MyPlanner (personal) — Context
 
-Last updated: 2026-12-15 (login screen + Primary Pop theme) · Started (personal version): 2026-12-14
+Last updated: 2026-12-15 (through tweaks batch 8: live sync, character themes, Refresh, move categories) · Started (personal version): 2026-12-14
 Forked from the work MyPlanner (Dataiku + Azure DevOps), which still lives on at work. This folder is now the **personal** version.
 
 ## Start Here
 - **Picking up where the last session stopped?** Read `context\HANDOFF.md` first: current status, what was just done, the next steps and open questions. This file is the lasting overview; HANDOFF is the short "where are we right now" note.
 - **What it is:** a personal planner web app that installs on a phone like an app (a PWA). Home = greeting + to-dos + sticky-note reminders; Board = kanban with buckets you make; Calendar = month view of card due dates and reminder dates.
 - **Where the code is:** `app\` (plain HTML/CSS/JavaScript, no build step). Start with `app\README.md`.
-- **Status (2026-12-14):** first version built and tested in a browser (desktop + phone size, offline, backup/restore).
+- **Status (2026-12-15):** live and in use. Built 2026-12-14; on 2026-12-15 it got the login screen, Primary Pop (+ Dark), the pixel character/home, character themes, auto sync and 8 batches of Ali's tweaks (all pushed; latest app commit f90f7a4, sw.js v13).
 - **Live site (2026-12-14):** https://nosilaax.github.io/MyPlanner/ (GitHub Pages, public repo https://github.com/nosilaax/MyPlanner). Every push to `main` republishes the `app\` folder automatically (`.github\workflows\pages.yml`).
 - **Sync (2026-12-14):** phone ⇄ computer sync through Supabase is built (`js/sync.js`, SQL in `context\supabase-setup.sql`) and Ali has set it up on their Supabase project (table + rules created, account made with email + password, new sign-ups turned off, URL + publishable key typed in on the computer). Setup steps: `app\README.md` › Signing in, and sync.
-- **Login (2026-12-15):** a pixel login screen (sign in / new player, stay signed in) now comes first, and the Primary Pop theme is the default. Waiting on Ali to paste the URL + publishable key into `app\js\config.js` and push.
-- **Next:** see `context\HANDOFF.md` (short version: Ali adds the Pages address to Supabase's URL Configuration, installs the app on the phone, signs in there, and gives feedback).
+- **Login (2026-12-15):** a pixel login screen (sign in / new player, stay signed in) comes first, and Primary Pop is the default theme. The URL + publishable key are in the published `app\js\config.js` (Ali pasted them).
+- **Auto sync (2026-12-15):** live updates through Supabase Realtime, plus a check every 20 s, on focus and when back online; changes upload right away when the app is hidden/closed. Live mode needs step 4 of `supabase-setup.sql` (Ali to run); without it the 20 s check still works.
+- **Next:** see `context\HANDOFF.md` (short version: Ali runs SQL step 4 for live sync, checks phone ⇄ laptop sync, and sends more tweaks).
 
 ## What it does (requirements)
-- **R1 To-dos** (same as work version): Today / This Week tabs, running list, to-do categories (called "containers" before 2026-12-15; "My own", or linked to a board card), check-off confetti, edit, details, drag or ⋮⋮ › Move to, move between tabs, clear completed, progress bar.
+- **R1 To-dos** (same as work version): Today / This Week tabs, running list, to-do categories (called "containers" before 2026-12-15; "My own", or linked to a board card), check-off confetti, edit, details, drag or ⋮⋮ › Move to, move between tabs (single to-dos, or a **whole category** via its ⋯ menu; same-named categories merge), clear completed, progress bar.
 - **R2 Reminders** (same as work version): draggable sticky notes, categories (General, Home, Planning + your own), bell date with Coming up / Due / Overdue highlights (weekdays only), sort menu, toasts while open.
 - **R3 Board** (replaces the ADO board): buckets you create, rename, recolor, reorder, delete, give a card limit, or mark as a **Done bucket**. Cards have title, bucket, priority, due date, tags, **category** (shared with Home's to-do categories), rich-text description + notes, checklist, attachments. Drag-and-drop, ◀ ▶ buttons, red **+** on each bucket header, title search + **Filters** panel (category, tag, created date, due date).
 - **R4 Calendar** (new): month grid with **events**, cards + reminders, filters, "Titles / More details" switch for the bubbles, **+ Event** (description, time, location, multi-day, category, color), day list with quick add (reminder or card), arrow-key navigation.
 - **R4b Today's Timeline** (Home, under To-Dos + Reminders): today's events on an hour grid, all-day ones on top, red "now" line, + Event.
-- **R4c Character + pixel home** (2026-12-15): after sign-up you make a pixel character, then land outside your house (walk around, go inside, "MyPlanner" sign into the app, "Homie Hangs" coming soon). A little you walks and emotes in the planner's headers and jumps between tabs.
-- **R5b Character themes** (2026-12-15): a Theme menu section whose themes add pixel characters roaming the bottom of the screen. First one: **Four Elements**: original wanderers (lantern keeper, tide dancer, frost weaver, stone gardener, kite flyer, spirit fox, paper crane) with bending-style effects, paper lanterns, far mountains, scroll headings and an element emblem.
+- **R4c Character + pixel home** (2026-12-15): a NEW account makes a pixel character (existing accounts get a starter one; change it in Settings), then you land outside your house (walk around, go inside, "MyPlanner" sign into the app, "Homie Hangs" coming soon). A little you walks and emotes in the empty space of the Welcome card or on the header's colored bar (nothing gets resized) and jumps between tabs. Settings switches for both.
+- **R5b Character themes** (2026-12-15): a Theme menu section whose themes add pixel characters roaming the bottom of the screen. First one: **Four Elements**: original wanderers (lantern keeper, tide dancer, frost weaver, stone gardener, kite flyer, spirit fox, paper crane) with bending-style effects, paper lanterns, far mountains, scroll headings and an element emblem. All characters are original designs (no copyrighted characters). A Settings switch hides the wanderers. Ali may draw their own sprites later.
 - **R5 Themes:** 9 themes; **Primary Pop** (red/blue/yellow/green) is the default and the login screen's look (added 2026-12-15). Pixel Pink and the other 7 are still in the Theme menu. **Primary Pop Dark** added 2026-12-15.
 - **R6 Phone-friendly + installable:** bottom tab bar on phones, offline via service worker, home-screen icon. Built so it can later be wrapped as a native app.
-- **R7 Your data stays yours:** everything is saved on the device first (works offline); Settings has backup download/restore.
-- **R8 Accounts + sync:** a pixel login screen (sign in / create account, "Stay signed in") comes up before anything else. Each account has its own private planner in Supabase (Row Level Security: you only ever see your own). Signing out clears the device.
+- **R7 Your data stays yours:** everything is saved on the device first (works offline); Settings has backup download/restore and **Refresh app** (sync, get the newest version, reload).
+- **R8 Accounts + sync:** a pixel login screen (sign in / create account, "Stay signed in") comes up before anything else. Each account has its own private planner in Supabase (Row Level Security: you only ever see your own). Signing out clears the device. Auto sync keeps every signed-in device up to date (see above).
 
 ## Non-Negotiables (how Ali wants it built)
 - Code is **commented thoroughly in plain language** (Ali knows JS; keep it readable enough to rebuild by hand).

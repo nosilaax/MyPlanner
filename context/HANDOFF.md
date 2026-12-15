@@ -3,7 +3,7 @@
 **Read this first when picking up the work.** It's the short "where are we right now" note.
 Rewrite it (don't append) at the end of every session. The lasting overview is `context\CONTEXT.md`; history is in `context\session-log.md`.
 
-Last updated: 2026-12-15 (live up to sw v18; Calendar category filter + day click actions live, sw v20)
+Last updated: 2026-12-15 (Calendar category filter + day click actions live, sw v20)
 
 ## Where things stand
 - Live at https://nosilaax.github.io/MyPlanner/ up to batch 10 (8e795c6, sw v16; Ali's PC pulled). Then Ali's Google Client ID went into `app\js\google-config.js` (sw v17), so the Google import is switched on. Clean up calendar opened from Settings now shows in front of Settings (`#mp-clean-modal` z-index 95), sw v18 (live). **Live (sw v20, 2026-12-15):** Calendar: click an empty part of a day → mini quick-add pop-up (title → all-day event, or More details…); double-click → day pop-out (whole day big, ◀ ▶ days, + Event / + Card; single click waits 280 ms so a double never also opens the mini pop-up). Plus Calendar "Categories ▾" filter (Show all default, Untick all, one tick per category; to-do/card/event categories joined BY NAME with sticky-note categories; "No category"; saved as `state.data.calHide` = the hidden names, so it syncs) + the pixel-home Skip button can't fire twice (it doubled the reminder toast).

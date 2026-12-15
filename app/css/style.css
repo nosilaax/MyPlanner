@@ -470,6 +470,8 @@ body { background: #fff; }
 .mp-btn-sm { padding: 5px 11px; font-size: 12px; }
 .mp-modal { position: fixed; inset: 0; z-index: 90; display: flex; align-items: flex-start; justify-content: center; padding: 28px 16px; overflow-y: auto; }
 .mp-modal[hidden] { display: none; }
+/* Clean up calendar can open from Settings, so it sits one layer above the other pop-ups (they are all z-index 90, and Settings comes later in the page, so it used to cover Clean up). */
+#mp-clean-modal { z-index: 95; }
 .mp-modal-backdrop { position: fixed; inset: 0; background: rgba(20, 10, 30, .4); background: color-mix(in srgb, var(--text) 38%, transparent); animation: mp-fade .2s steps(3) both; }
 .mp-modal-box { width: min(760px, 100%); margin: 0; padding: 0; z-index: 1; overflow: hidden; animation: mp-zoom .25s steps(4) both; }
 .mp-modal-star { display: var(--stars); }

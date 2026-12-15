@@ -14,6 +14,7 @@
 import { $, toast } from "./utils.js";
 import { state, persistable, normalize, flush, save, DATA_VERSION } from "./store.js";
 import { openMaker, goHome } from "./world.js";
+import { refreshThemeExtras } from "./themes.js";
 import { getFile, putFile, clearFiles, blobToBase64, base64ToBlob } from "./files.js";
 import { trapFocus } from "./editor.js";
 import { renderPanel as renderSync } from "./sync.js";
@@ -32,6 +33,7 @@ function openSettings() {
   $("mp-set-name").value = state.data.name;
   $("mp-set-homestart").checked = state.data.homeStart;
   $("mp-set-minime").checked = state.data.miniMe;
+  $("mp-set-sprites").checked = state.data.themeSprites;
   $("mp-set-import-confirm").hidden = true;
   pendingImport = null;
   msg("");
@@ -137,6 +139,7 @@ export function wireSettings(onNameChange, onMiniChange) {
   $("mp-set-gohome").addEventListener("click", () => { closeSettings(); goHome(); });
   $("mp-set-homestart").addEventListener("change", (e) => { state.data.homeStart = e.target.checked; save(); });
   $("mp-set-minime").addEventListener("change", (e) => { state.data.miniMe = e.target.checked; save(); onMiniChange(); });
+  $("mp-set-sprites").addEventListener("change", (e) => { state.data.themeSprites = e.target.checked; save(); refreshThemeExtras(); });
   $("mp-settings-btn").addEventListener("click", openSettings);
   $("mp-set-x").addEventListener("click", closeSettings);
   // Signing out (Settings › Account & sync) brings up the login screen: close Settings behind it.

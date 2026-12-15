@@ -71,8 +71,9 @@ export function applyTheme(id, remember = true) {
   // The phone's status bar color follows the theme.
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) { meta.setAttribute("content", themeById(id).bar); }
-  // Character themes bring their wandering characters; every other theme clears them.
-  setRoamers(id, themeById(id));
+  // Character themes bring their wandering characters (unless switched off in Settings) and
+  // scenery; every other theme clears them.
+  setRoamers(id, themeById(id), state.data.themeSprites !== false);
   renderThemeMenu();
 }
 
@@ -103,6 +104,12 @@ function renderThemeMenu() {
     });
     menu.appendChild(grid);
   });
+}
+
+// Settings › "Show character theme characters" was changed: redraw with the new choice.
+export function refreshThemeExtras() {
+  const id = app.getAttribute("data-theme");
+  setRoamers(id, themeById(id), state.data.themeSprites !== false);
 }
 
 export function wireThemeMenu() {

@@ -46,6 +46,7 @@
                                   options in avatar.js). null = not made yet (the creator opens).
      homeStart: true              open on your pixel home (world.js) each time; false = straight to the planner
      miniMe: true                 show the little walking you in the planner (minime.js)
+     themeSprites: true           character themes show their wandering characters (false = scenery only)
      updated: 1765700000000       when it was last saved (ms since 1970)
    }
    ===================================================================== */
@@ -106,7 +107,7 @@ export function emptyData() {
     categories: [], reminders: [],
     board: { buckets: starterBuckets(), cards: [] },
     events: [], calDetails: false,
-    avatar: null, homeStart: true, miniMe: true
+    avatar: null, homeStart: true, miniMe: true, themeSprites: true
   };
 }
 
@@ -140,6 +141,7 @@ export function normalize(d) {
   out.avatar = normalizeAvatar(d.avatar);          // checks every number points at a real option
   out.homeStart = d.homeStart !== false;           // missing (older saves) = true
   out.miniMe = d.miniMe !== false;                 // the little you walking in the planner's header
+  out.themeSprites = d.themeSprites !== false;     // character themes' wandering characters (roamers.js)
   return out;
 }
 

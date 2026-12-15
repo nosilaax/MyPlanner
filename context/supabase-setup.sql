@@ -76,3 +76,15 @@ create policy "Update own attachments" on storage.objects
 create policy "Delete own attachments" on storage.objects
   for delete to authenticated
   using (bucket_id = 'attachments' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- 4. Live updates (added 2026-12-15) --------------------------------------
+-- Lets an open device hear about a change made on another device within a second or two
+-- ("Auto sync is on (live)" in Settings › Account & sync). Row Level Security still applies:
+-- you only ever hear about your own planner. Safe to run again.
+do $$
+begin
+  if not exists (select 1 from pg_publication_tables
+                 where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'planner_docs') then
+    alter publication supabase_realtime add table public.planner_docs;
+  end if;
+end $$;

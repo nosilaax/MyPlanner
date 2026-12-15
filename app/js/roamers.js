@@ -16,7 +16,7 @@
 import { app, el } from "./utils.js";
 import { avatarSVG } from "./avatar.js";
 
-let shownFor = null;   // which theme's characters are on screen now
+let shownFor = null;   // which theme's characters are on screen now (+ whether the walkers are on)
 
 const R = (x, y, w, h, c) => '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + c + '"/>';
 const svg = (w, h, inner, cls) => '<svg class="' + (cls || "") + '" viewBox="0 0 ' + w + " " + h + '" shape-rendering="crispEdges">' + inner + "</svg>";
@@ -100,18 +100,20 @@ function emblemEl() {
 
 /* ------------------------------------------------------------ on / off */
 // Puts the theme's characters and scenery on screen (or clears them for any other theme).
-export function setRoamers(themeId, theme) {
+// showWalkers = false keeps the scenery but leaves out the characters (Settings switch).
+export function setRoamers(themeId, theme, showWalkers = true) {
   const list = theme && theme.roamers;
   let host = app.querySelector(".mp-roamers");
   if (!list || !list.length) { clearAll(host); return; }
-  if (shownFor === themeId && host && !host.hidden) { return; }
+  const key = themeId + (showWalkers ? "+walkers" : "");
+  if (shownFor === key) { return; }
   clearAll(host);
   if (!host) {
     host = el("div", "mp-roamers");
     host.setAttribute("aria-hidden", "true");
     app.append(host);
   }
-  list.forEach((r, i) => {
+  (showWalkers ? list : []).forEach((r, i) => {
     const walker = el("div", "mp-roamer is-" + r.fx + (r.kind ? " is-" + r.kind : ""));
     walker.title = r.name || "";
     walker.style.setProperty("--dur", r.dur + "s");
@@ -128,7 +130,7 @@ export function setRoamers(themeId, theme) {
     for (let n = 1; n <= 4; n++) { walker.append(el("span", "mp-fx f" + n)); }
     host.append(walker);
   });
-  host.hidden = false;
+  host.hidden = !showWalkers;
   // Scenery
   const decor = decorEl(theme.decor);
   if (decor) { app.prepend(decor); }
@@ -136,7 +138,7 @@ export function setRoamers(themeId, theme) {
     const hero = app.querySelector("#mp-view-home .mp-hero");
     if (hero) { hero.append(emblemEl()); }
   }
-  shownFor = themeId;
+  shownFor = key;
 }
 
 function clearAll(host) {

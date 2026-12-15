@@ -71,7 +71,7 @@ const LS_STAY = "myplanner.stay";              // "1" = "Stay signed in" was tic
 const AUTH_KEY = "myplanner.auth";             // where Supabase keeps the sign-in (see authStorage)
 const TABLE = "planner_docs";
 const BUCKET = "attachments";
-const PULL_EVERY = 60 * 1000;                  // check the cloud every minute while the app is open
+const PULL_EVERY = 20 * 1000;                  // check the cloud every 20 s while the app is open (a backup for live updates)
 const PUSH_DELAY = 2000;                       // wait 2 s after a change, so typing is uploaded once
 const CLEANUP_EVERY = 24 * 60 * 60 * 1000;     // tidy unused cloud files at most once a day
 
@@ -231,9 +231,20 @@ export async function initSync(redraw) {
     pushTimer = setTimeout(syncNow, PUSH_DELAY);
   });
 
-  // Check the cloud when you come back to the app, when the internet returns, and every minute.
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { syncNow(); } });
-  window.addEventListener("online", syncNow);
+  // AUTO SYNC (2026-12-15): your planner stays up to date everywhere you're signed in.
+  //  - signing in / opening the app: download right away (setUser → syncNow)
+  //  - coming back to the app (switching tabs/apps, unlocking the phone) or the window getting focus: check now
+  //  - leaving the app (switching away, closing): upload any change RIGHT AWAY instead of after 2 s,
+  //    because a phone may freeze the app the moment it's hidden
+  //  - live updates: another device's change shows up within a second or two (startLive below),
+  //    with a check every 20 s as a backup
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") { syncNow(); startLive(); }
+    else if (meta.dirty || hasPendingSave()) { syncNow(); }
+  });
+  window.addEventListener("focus", () => { if (!busy) { syncNow(); } });
+  window.addEventListener("pagehide", () => { if (meta.dirty || hasPendingSave()) { syncNow(); } });
+  window.addEventListener("online", () => { syncNow(); startLive(); });
   window.addEventListener("offline", () => renderPanel());
   setInterval(() => { if (document.visibilityState === "visible") { syncNow(); } }, PULL_EVERY);
 
@@ -246,6 +257,7 @@ export async function initSync(redraw) {
     const now = readMeta();
     if (now.user && now.user !== user.id) {
       meta = now;          // the planner here now belongs to that other account
+      stopLive();
       user = null;
       renderPanel();
       setAuthState("out", "Another account signed in on this device (in another tab). Sign in again to keep going.");
@@ -313,6 +325,42 @@ async function setUser(u) {
   renderPanel();
   setAuthState(u ? "in" : "out");
   if (u && changed) { syncNow(); }
+  if (changed) { if (u) { startLive(); } else { stopLive(); } }
+}
+
+/* ------------------------------------------------------------ live updates (Supabase Realtime)
+   Listens for changes to YOUR planner row. When another device uploads, this device downloads
+   it straight away. Our own uploads echo back too; syncNow sees nothing new and does nothing.
+   Needs Realtime switched on for the planner_docs table (context\supabase-setup.sql, step 4).
+   Without it nothing breaks: the 20-second check still keeps devices in step. */
+let live = null;
+let liveState = "off";   // "off" | "connecting" | "on" | "unavailable" (shown in Settings › Sync)
+
+function startLive() {
+  if (!sb || !user || typeof sb.channel !== "function") { return; }
+  if (live && (liveState === "on" || liveState === "connecting")) { return; }
+  stopLive();
+  try {
+    liveState = "connecting";
+    live = sb.channel("planner-" + user.id)
+      .on("postgres_changes", { event: "*", schema: "public", table: TABLE, filter: "user_id=eq." + user.id }, () => {
+        if (busy) { again = true; } else { syncNow(); }
+      })
+      .subscribe((status) => {
+        liveState = status === "SUBSCRIBED" ? "on" : (status === "CHANNEL_ERROR" || status === "TIMED_OUT") ? "unavailable" : liveState;
+        if (status === "CLOSED") { liveState = "off"; }
+        renderPanel();
+      });
+  } catch (e) {
+    live = null;
+    liveState = "unavailable";
+  }
+}
+
+function stopLive() {
+  if (live && sb) { try { sb.removeChannel(live); } catch (e) { /* already gone */ } }
+  live = null;
+  liveState = "off";
 }
 
 /* ------------------------------------------------------------ used by the login screen */
@@ -612,6 +660,9 @@ export function renderPanel() {
     else if (lastError) { t += "Last sync failed: " + lastError; }
     else if (meta.dirty) { t += "Uploading changes…"; }
     else if (meta.last) { t += "Last synced " + new Date(meta.last).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + "."; }
+    // Live updates: on = other devices' changes arrive within seconds; else every 20 s.
+    if (liveState === "on") { t += " Auto sync is on (live)."; }
+    else if (navigator.onLine) { t += " Auto sync is on (checks every 20 seconds)."; }
     status.textContent = t;
   }
   if (waitingChoice) {

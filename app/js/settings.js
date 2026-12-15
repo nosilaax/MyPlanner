@@ -17,7 +17,7 @@ import { openMaker, goHome } from "./world.js";
 import { refreshThemeExtras } from "./themes.js";
 import { getFile, putFile, clearFiles, blobToBase64, base64ToBlob } from "./files.js";
 import { trapFocus } from "./editor.js";
-import { renderPanel as renderSync } from "./sync.js";
+import { renderPanel as renderSync, syncNow } from "./sync.js";
 
 let pendingImport = null;   // the parsed backup waiting for "Replace everything"
 let returnFocus = null;
@@ -132,6 +132,25 @@ function applyImport() {
     .catch((e) => msg("Couldn't restore: " + e.message, true));
 }
 
+/* ------------------------------------------------------------ refresh */
+// Settings › Refresh app: save + sync now, ask the browser for the newest app files, then reload.
+// Each step gives up after a few seconds (e.g. offline), so the button never gets stuck.
+const within = (promise, ms) => Promise.race([promise, new Promise((done) => setTimeout(done, ms))]);
+async function refreshApp() {
+  const btn = $("mp-set-refresh");
+  btn.disabled = true;
+  btn.textContent = "Refreshing…";
+  flush();
+  try { await within(syncNow(), 6000); } catch (e) { /* reload anyway: the change is saved on this device */ }
+  try {
+    if ("serviceWorker" in navigator) {
+      const reg = await within(navigator.serviceWorker.getRegistration(), 2000);
+      if (reg) { await within(reg.update(), 3000); }
+    }
+  } catch (e) { /* no service worker here: a plain reload still gets the newest files */ }
+  location.reload();
+}
+
 /* ------------------------------------------------------------ wiring */
 export function wireSettings(onNameChange, onMiniChange) {
   // Your character & pixel home
@@ -141,6 +160,7 @@ export function wireSettings(onNameChange, onMiniChange) {
   $("mp-set-minime").addEventListener("change", (e) => { state.data.miniMe = e.target.checked; save(); onMiniChange(); });
   $("mp-set-sprites").addEventListener("change", (e) => { state.data.themeSprites = e.target.checked; save(); refreshThemeExtras(); });
   $("mp-settings-btn").addEventListener("click", openSettings);
+  $("mp-set-refresh").addEventListener("click", refreshApp);
   $("mp-set-x").addEventListener("click", closeSettings);
   // Signing out (Settings › Account & sync) brings up the login screen: close Settings behind it.
   document.addEventListener("mp:signed-out", () => { if (!$("mp-settings").hidden) { closeSettings(); } });

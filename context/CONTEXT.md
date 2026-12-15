@@ -1,15 +1,16 @@
 # MyPlanner (personal) — Context
 
-Last updated: 2026-12-14 (hosted) · Started (personal version): 2026-12-14
+Last updated: 2026-12-15 (docs review + handoff file) · Started (personal version): 2026-12-14
 Forked from the work MyPlanner (Dataiku + Azure DevOps), which still lives on at work. This folder is now the **personal** version.
 
 ## Start Here
+- **Picking up where the last session stopped?** Read `context\HANDOFF.md` first: current status, what was just done, the next steps and open questions. This file is the lasting overview; HANDOFF is the short "where are we right now" note.
 - **What it is:** a personal planner web app that installs on a phone like an app (a PWA). Home = greeting + to-dos + sticky-note reminders; Board = kanban with buckets you make; Calendar = month view of card due dates and reminder dates.
 - **Where the code is:** `app\` (plain HTML/CSS/JavaScript, no build step). Start with `app\README.md`.
 - **Status (2026-12-14):** first version built and tested in a browser (desktop + phone size, offline, backup/restore).
 - **Live site (2026-12-14):** https://nosilaax.github.io/MyPlanner/ (GitHub Pages, public repo https://github.com/nosilaax/MyPlanner). Every push to `main` republishes the `app\` folder automatically (`.github\workflows\pages.yml`).
-- **Sync (2026-12-14):** phone ⇄ computer sync through Supabase is built (`js/sync.js`, SQL in `context\supabase-setup.sql`). Tested against a pretend Supabase (28/28); not yet against Ali's real project. Setup steps: `app\README.md` › Turn on sync.
-- **Next:** Ali adds the Pages address in Supabase (Authentication › URL Configuration), installs it on the phone, signs in to sync, and gives feedback. See `context\backlog.md`.
+- **Sync (2026-12-14):** phone ⇄ computer sync through Supabase is built (`js/sync.js`, SQL in `context\supabase-setup.sql`) and Ali has set it up on their Supabase project (table + rules created, account made with email + password, new sign-ups turned off, URL + publishable key typed in on the computer). Setup steps: `app\README.md` › Turn on sync.
+- **Next:** see `context\HANDOFF.md` (short version: Ali adds the Pages address to Supabase's URL Configuration, installs the app on the phone, signs in there, and gives feedback).
 
 ## What it does (requirements)
 - **R1 To-dos** (same as work version): Today / This Week tabs, running list, containers ("My own", or linked to a board card), check-off confetti, edit, details, drag or ⋮⋮ › Move to, move between tabs, clear completed, progress bar.
@@ -23,7 +24,7 @@ Forked from the work MyPlanner (Dataiku + Azure DevOps), which still lives on at
 
 ## Non-Negotiables (how Ali wants it built)
 - Code is **commented thoroughly in plain language** (Ali knows JS; keep it readable enough to rebuild by hand).
-- **Docs are updated at the end of every session**: this file, `decisions.md`, `backlog.md`, `session-log.md`.
+- **Docs are updated at the end of every session**: rewrite `HANDOFF.md`, add to `session-log.md`, and update this file, `decisions.md` and `backlog.md` where something changed.
 - Build what's asked, then adjust together. Don't pile on unrequested features.
 
 ## Things to Remember
@@ -36,6 +37,7 @@ Forked from the work MyPlanner (Dataiku + Azure DevOps), which still lives on at
 ## Read Map
 | File | What's in it | When to read |
 |---|---|---|
+| `context\HANDOFF.md` | Where things stand right now: last session, next steps, open questions | **First, every session** |
 | `app\README.md` | How to run, test, host and install it | Before running or publishing |
 | `context\app-structure.md` | Files, data model, how each screen works | When changing the code |
 | `context\decisions.md` | Why things are the way they are | Before changing direction |

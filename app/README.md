@@ -28,7 +28,7 @@ Uses your free Supabase project. One-time setup:
 3. **In the app:** ⚙ Settings › Sync. Paste the Project URL and the **publishable** key (Project Settings › API Keys), click Connect. They're saved only in this browser.
 4. Click **Create my account** (email + password), confirm the email, then **Sign in**. Everything already on this device is uploaded.
 5. Back in Supabase: Authentication › Sign In / Providers › Email › turn off "Allow new users to sign up", so nobody else can make an account.
-6. On the phone (once hosted): Settings › Sync, same URL + key, Sign in. It downloads your planner.
+6. On the phone (open https://nosilaax.github.io/MyPlanner/ and install it first): Settings › Sync, same URL + key, Sign in. It downloads your planner.
 
 Never paste the **secret** (service_role) key into the app or anywhere public. The app refuses it.
 

@@ -1,9 +1,10 @@
 # Environment & Gotchas — MyPlanner (personal)
 
 Part of the MyPlanner context. Read `context\CONTEXT.md` first.
-Last verified: 2026-12-14
+Last verified: 2026-12-15
 
 ## Running it
+- Installed on Ali's PC: Node.js (for `npx`), Python (`py` in Git Bash), Git and the GitHub CLI (`gh`, see Hosting).
 - Needs a web server (ES modules don't load from `file://`). Easiest: `npx serve app` (needs Node.js) and open the address it prints. VS Code's "Live Server" extension also works.
 - The service worker (offline + install) only runs on `https://` or `http://localhost`. Opening it from another device via `http://192.168.x.x` works as a website but won't install. To install on a phone, host it on HTTPS.
 

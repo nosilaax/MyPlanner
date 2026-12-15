@@ -3,10 +3,11 @@
 Part of the MyPlanner context. Ideas, not promises. Ali decides what's next.
 
 ## Next up
-- [ ] Ali runs `context\supabase-setup.sql` in Supabase, connects + signs in on the computer (moves existing data up), then on the phone once hosted. Then turns off new sign-ups.
-- [ ] Ali tries it locally (`npx serve app`) and gives feedback.
+- [ ] Ali adds the Pages address to Supabase › Authentication › URL Configuration (Site URL + Redirect URLs).
+- [ ] Ali installs it on the phone (Add to Home Screen), signs in under Settings › Sync, and checks a change made on one device shows on the other.
+- [ ] Ali uses it for a few days and gives feedback; adjust together.
+- [x] Supabase set up: SQL run, account made, new sign-ups off, computer connected (2026-12-14).
 - [x] Host it so it can be installed on the phone: https://nosilaax.github.io/MyPlanner/ (2026-12-14).
-- [ ] Ali adds the Pages address to Supabase › Authentication › URL Configuration (Site URL + Redirect URLs), installs it on the phone, tests on the real phone.
 
 ## Ideas
 - Smarter sync merge (per item, so offline edits on both devices both survive), and live updates (Supabase Realtime) instead of a 60 s check.

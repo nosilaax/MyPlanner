@@ -2,6 +2,8 @@
 
 Part of the MyPlanner context. Newest first.
 
+- **2026-12-15 · Handoff note kept separate from CONTEXT.md.** CONTEXT.md is the lasting overview (what the app is, rules, where things are) and changes slowly. `HANDOFF.md` is short and fully rewritten at the end of each session (status, what was just done, next steps, open questions), so a new session knows exactly where to pick up without CONTEXT.md filling up with day-to-day detail.
+
 - **2026-12-14 · Hosted on GitHub Pages from a public repo.** The free plan only allows Pages on public repos; Ali agreed public is fine because there are no secrets in the code and the data is protected by Supabase sign-in + Row Level Security. Published by a GitHub Actions workflow so the `app\` folder can stay where it is.
 - **2026-12-14 · Service worker switched to network-first (sw.js v3).** Cache-first meant new features (like Sync) didn't show until a second refresh, which confused things. Now online = newest files; offline (or no answer in 3 s) = cached copy.
 

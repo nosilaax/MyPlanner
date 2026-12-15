@@ -431,6 +431,8 @@
             <label class="mp-check-label"><input type="checkbox" id="mp-cal-show-notes" checked> Reminders</label>
             <label class="mp-check-label"><input type="checkbox" id="mp-cal-show-events" checked> Events</label>
           </div>
+          <!-- Category filter: opens the tick list below (js/calendar.js). The label says "All" or "2 of 5". -->
+          <button id="mp-cal-cat-btn" class="mp-btn mp-btn-sm" type="button" aria-expanded="false" aria-controls="mp-cal-cats">Categories: All &#9662;</button>
           <!-- Bubbles show just the title, or (More details) the time and place too. Remembered in your planner. -->
           <div class="mp-tabs mp-cal-detail" role="group" aria-label="What the bubbles show">
             <button id="mp-cal-detail-off" class="mp-tab is-active" type="button" aria-pressed="true">Titles</button>
@@ -443,6 +445,8 @@
           <button id="mp-cal-next" class="mp-btn mp-btn-sm" type="button" aria-label="Next month">&#9654;</button>
         </div>
       </div>
+      <!-- The category tick list. Filled in by calendar.js each time it opens. -->
+      <div id="mp-cal-cats" class="mp-cal-cats" role="group" aria-label="Categories to show" hidden></div>
       <div id="mp-cal-grid" class="mp-cal-grid" role="grid" aria-labelledby="mp-cal-title"></div>
     </section>
     <section class="mp-card mp-cal-day-card">

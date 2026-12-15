@@ -466,7 +466,9 @@ export function initWorld(leave) {
 
   // Top bar: edit your character, or skip straight to the planner.
   $("mp-world-edit").addEventListener("click", () => openMaker("yard"));
-  $("mp-world-skip").addEventListener("click", () => { closeWorld(true); onLeave(true); });
+  // scene is null once the world is already closing: a second tap during the wipe would
+  // otherwise run onLeave twice (and pop up today's reminder toast twice).
+  $("mp-world-skip").addEventListener("click", () => { if (scene === null) { return; } closeWorld(true); onLeave(true); });
 
   // Tap/click the ground to walk there (but not when the tap was on a button).
   ["mp-yard", "mp-inside"].forEach((id) => $(id).addEventListener("pointerdown", (e) => {

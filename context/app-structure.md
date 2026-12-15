@@ -22,7 +22,7 @@ Last verified: 2026-12-15 against the code in `app\` (sw.js v13).
 | `js/notes.js` | Sticky-note reminders |
 | `js/board.js` | Buckets, cards, drag/drop, bucket pop-over |
 | `js/editor.js` | Card editor: fields, rich text (`cleanHtml` sanitizer), checklist, attachments |
-| `js/calendar.js` | Month grid + day list (events, cards, reminders), Titles / More details switch |
+| `js/calendar.js` | Month grid + day list (events, cards, reminders), Titles / More details switch, Categories ▾ filter (`calHide`) |
 | `js/events.js` | Calendar events: the event editor pop-up, helpers for drawing them, Home's Today's Timeline |
 | `js/cats.js` | The ONE category list (Home's "My own" to-do categories), shared by cards and events; rename/delete follow-through; the category picker |
 | `js/settings.js` | Name, backup download/restore, storage info, character/home switches, **Refresh app** (`refreshApp`: save, sync up to 6 s, ask the service worker for new files up to 3 s, reload) |

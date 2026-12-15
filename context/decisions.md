@@ -45,3 +45,5 @@ Part of the MyPlanner context. Newest first.
 - **2026-12-14 · Calendar shows cards with due dates + reminders with bell dates.** To-dos have no dates, so they're not on it. Weeks start on Sunday.
 - **2026-12-14 · Note categories:** built-ins are General, Home, Planning (work had General, Admin, Work Planning).
 - **2026-12-14 · Screens:** Home (greeting, to-dos, reminders), Board, Calendar, switched by a top tab bar (desktop) or bottom tab bar (phone).
+
+- **2026-12-15 Calendar category filter** saves the HIDDEN categories (`calHide`), not the shown ones, so a category you make later shows up without re-ticking. Reminders have their own sticky-note categories; the filter joins them with the to-do/card/event categories by name instead of keeping two lists.

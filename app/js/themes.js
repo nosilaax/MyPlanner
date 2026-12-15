@@ -14,6 +14,9 @@ import { state, save, LS_THEME } from "./store.js";
 
 // sw = the 4 colors shown in the little preview square in the menu.
 export const THEMES = [
+  // Primary Pop: red, blue, yellow + green, like an old game console. The default theme,
+  // and the login screen always uses it (see login.js).
+  { id: "primary-pop",   name: "Primary Pop",   group: "Fun",   sw: ["#d62839", "#1d4ed8", "#ffc93c", "#2a9d4b"], bar: "#1d4ed8" },
   { id: "pixel-pink",    name: "Pixel Pink",    group: "Fun",   sw: ["#ff4fa3", "#ffc9e3", "#c2185b", "#fff8fc"], bar: "#ff4fa3" },
   { id: "arcade-night",  name: "Arcade Night",  group: "Fun",   sw: ["#ff5ccf", "#4de8ff", "#ffe066", "#1a1033"], bar: "#1a1033" },
   { id: "mint-arcade",   name: "Mint Arcade",   group: "Fun",   sw: ["#14b386", "#c4f0e0", "#0b6e53", "#ffd166"], bar: "#14b386" },
@@ -23,16 +26,28 @@ export const THEMES = [
   { id: "classic-dark",  name: "Classic Dark",  group: "Basic", sw: ["#60a5fa", "#0f172a", "#1e293b", "#e5e7eb"], bar: "#0f172a" },
   { id: "slate",         name: "Slate",         group: "Basic", sw: ["#475569", "#e9edf2", "#1e293b", "#ffffff"], bar: "#e9edf2" }
 ];
-export const DEFAULT_THEME = "pixel-pink";
+export const DEFAULT_THEME = "primary-pop";
+// The login screen's look. It's always this theme, whoever last used the device.
+export const LOGIN_THEME = "primary-pop";
 export const DARK_THEMES = ["arcade-night", "classic-dark"];
 
 export function themeById(id) { return THEMES.find((t) => t.id === id); }
 export function isDarkTheme() { return DARK_THEMES.indexOf(app.getAttribute("data-theme")) >= 0; }
 
-export function applyTheme(id) {
+// `remember` = false shows a theme WITHOUT saving it as this device's choice
+// (the login screen uses that to put on Primary Pop without changing your theme).
+export function applyTheme(id, remember = true) {
   if (!themeById(id)) { id = DEFAULT_THEME; }
+  // While the login screen is up it wears Primary Pop: just remember your theme for later.
+  // (login.js puts your theme back on when you sign in.)
+  if (remember && app.classList.contains("is-locked")) {
+    try { localStorage.setItem(LS_THEME, id); } catch (e) { /* fine */ }
+    return;
+  }
   app.setAttribute("data-theme", id);
-  try { localStorage.setItem(LS_THEME, id); } catch (e) { /* storage blocked: fine, it just won't stick */ }
+  if (remember) {
+    try { localStorage.setItem(LS_THEME, id); } catch (e) { /* storage blocked: fine, it just won't stick */ }
+  }
   // The phone's status bar color follows the theme.
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) { meta.setAttribute("content", themeById(id).bar); }

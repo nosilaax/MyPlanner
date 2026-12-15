@@ -24,8 +24,9 @@ Last verified: 2026-12-14 against the code in `app\`.
 | `js/editor.js` | Card editor: fields, rich text (`cleanHtml` sanitizer), checklist, attachments |
 | `js/calendar.js` | Month grid + day list |
 | `js/settings.js` | Name, backup download/restore, storage info |
-| `js/sync.js` | Supabase sync: connect (URL + publishable key saved in the browser), sign-in, upload/download with version numbers, conflicts, attachments in Storage, the Settings › Sync panel |
-| `js/config.example.js` | Optional template for `js/config.js` (git-ignored) with the Supabase URL + publishable key |
+| `js/sync.js` | Supabase: connect (config.js, or URL + key typed on the login screen), sign in / create account / sign out, "stay signed in", clearing the device on sign-out, upload/download with version numbers, conflicts, attachments in Storage, the Settings › Sync panel |
+| `js/login.js` | The pixel login screen: loading / connect / sign in + new player / "LEVEL UP!" panes, tabs, animations, locks the app behind it |
+| `js/config.js` | Supabase Project URL + **publishable** key, published with the site (Ali pastes them; empty = the login screen asks). `config.example.js` is an old leftover, safe to delete |
 | `vendor/supabase.js` | Supabase JS library v2.120.0 (UMD copy, so it works offline). Loaded only when sync is set up |
 
 Modules talk to each other by importing functions, plus a few browser events for "something changed": `mp:todos`, `mp:notes`, `mp:board`, `mp:theme`, `mp:open-card`.
@@ -43,9 +44,16 @@ Keys starting with `_` are screen-only and never saved.
 
 ## Sync (Supabase)
 - Cloud: table `public.planner_docs` (one row per user: `user_id`, `data` jsonb = the whole saved doc, `version`, `updated_at`); private Storage bucket `attachments` at `<user id>/<file id>`. RLS: own row/folder only. SQL: `context\supabase-setup.sql`.
-- This browser: `myplanner.supabase` (URL + key), `myplanner.auth` (sign-in), `myplanner.sync` (`base` version, `dirty`, uploaded file ids), `myplanner.sync.other` (copy that lost a conflict).
+- This browser: `myplanner.supabase` (URL + key, only if typed on the login screen), `myplanner.auth` (sign-in: in localStorage if "Stay signed in", else sessionStorage), `myplanner.stay` ("1"/"0"), `myplanner.themeIntro` (one-time switch to Primary Pop done), `myplanner.sync` (`base` version, `dirty`, uploaded file ids), `myplanner.sync.other` (copy that lost a conflict).
 - Flow: `store.flush()` calls the `onSaved` hook → upload 2 s later. Download on start, on return to the app, when back online, every 60 s. Upload only succeeds if the cloud is still at `base` (else download first). Both changed → newer `updated` wins, other kept for "Download the other copy". First connect with data on both sides → you choose. Cloud data is not applied while the card editor is open or you're typing (next check picks it up).
 - Files: after a sync, uploads attachments the cloud lacks and downloads ones this device lacks; unused cloud files older than a day are deleted (max once a day).
+
+## Login (js/login.js + sync.js)
+- The login screen covers the app until someone is signed in; the app behind it is `inert`. It always shows in Primary Pop; your own theme comes back when you're in.
+- sync.js tells login.js what to show via `onAuth(state)`: `loading` → `connect` (no config.js values) → `out` (form) → `in` (LEVEL UP, iris wipe).
+- One planner per account on a device. `myplanner.sync`'s `user` says whose planner is on the device. Cleared (data + attachments + other copy) when: nobody's signed in and everything is uploaded; or a different account signs in. A tab locks itself if another tab signs in as someone else.
+- Offline with an expired sign-in: you still get in (the stored sign-in is trusted); sync catches up online.
+- Reminder toasts and the welcome toast only run after sign-in (`enterPlanner` in main.js); toasts are cleared when the login screen shows.
 
 ## Behaviors worth knowing
 - **Card containers:** a to-do container linked to a card is that card's checklist (card shows `2/5`). Title follows the card. Greys out when the card is in a Done bucket or deleted. Steps can also be added from the card editor (goes to the Today container, created if needed).

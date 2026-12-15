@@ -20,9 +20,25 @@
    be put in this app.)
 
    WHERE THE PROJECT URL + KEY COME FROM (first one found wins)
-     1. Settings › Sync › "Connect to Supabase" (saved in THIS browser only,
-        localStorage key "myplanner.supabase"). Nothing goes in the code.
-     2. js/config.js, if you made one from config.example.js (git-ignored).
+     1. Typed into the login screen's "connect" step (saved in THIS browser
+        only, localStorage key "myplanner.supabase"). Used only if 2 is missing
+        or you chose "Use a different Supabase project".
+     2. js/config.js: Ali's URL + PUBLISHABLE key, published with the site
+        (Ali chose this on 2026-12-15 so anyone can just open the site and
+        sign in). The publishable key is safe to publish; the privacy rules
+        protect the data. NEVER the secret key.
+
+   SIGNING IN (the login screen, js/login.js, uses the functions below)
+   - Nobody can use the planner without signing in. login.js listens with
+     onAuth() and shows / hides the login screen.
+   - "Stay signed in" decides WHERE the sign-in is remembered:
+       ticked   → localStorage   (survives closing the browser/app)
+       unticked → sessionStorage (forgotten when the browser/app is closed)
+     See authStorage below.
+   - One planner per account. When you sign out (and everything is uploaded),
+     or someone ELSE signs in on this device, the planner on this device is
+     cleared, so the next person never sees your stuff. It's all in the cloud,
+     so it comes back when you sign in again.
 
    HOW TWO DEVICES AVOID OVERWRITING EACH OTHER ("version numbers")
    The cloud row has a `version` number that goes up by 1 on every upload.
@@ -45,12 +61,14 @@
        files = attachment ids already uploaded from here
    ===================================================================== */
 import { $, toast } from "./utils.js";
-import { state, onSaved, replaceData, savedDoc, persistable, flush, hasPendingSave, DATA_VERSION } from "./store.js";
-import { getFile, putFile } from "./files.js";
+import { state, onSaved, replaceData, savedDoc, persistable, flush, hasPendingSave, load, DATA_VERSION, LS_DATA } from "./store.js";
+import { getFile, putFile, clearFiles } from "./files.js";
 
-const LS_CONN = "myplanner.supabase";          // { url, key } typed in Settings
+const LS_CONN = "myplanner.supabase";          // { url, key } typed on the login screen (optional)
 const LS_META = "myplanner.sync";              // see the header above
 const LS_OTHER = "myplanner.sync.other";       // the copy that lost a conflict: { saved, from, data }
+const LS_STAY = "myplanner.stay";              // "1" = "Stay signed in" was ticked on this device
+const AUTH_KEY = "myplanner.auth";             // where Supabase keeps the sign-in (see authStorage)
 const TABLE = "planner_docs";
 const BUCKET = "attachments";
 const PULL_EVERY = 60 * 1000;                  // check the cloud every minute while the app is open
@@ -67,6 +85,51 @@ let pushTimer = null;
 let waitingChoice = null; // the cloud row, when we're waiting for you to pick which copy to keep
 let onRemote = () => {};  // main.js gives us a "redraw everything" function
 let lastError = "";
+let authState = "loading";  // what the login screen should show: "loading" | "connect" | "out" | "in"
+let authListener = () => {};
+
+/* ------------------------------------------------------------ "stay signed in"
+   Supabase normally keeps the sign-in in localStorage (kept forever). We give it
+   this little "storage" object instead, which puts it in localStorage only when
+   "Stay signed in" is ticked, and otherwise in sessionStorage, which the browser
+   throws away when the tab or installed app is closed. */
+function staySignedIn() {
+  try { return localStorage.getItem(LS_STAY) === "1"; } catch (e) { return false; }
+}
+const authStorage = {
+  getItem(k) {
+    try { return sessionStorage.getItem(k) ?? localStorage.getItem(k); } catch (e) { return null; }
+  },
+  setItem(k, v) {
+    try {
+      const keep = staySignedIn() ? localStorage : sessionStorage;
+      const other = keep === localStorage ? sessionStorage : localStorage;
+      keep.setItem(k, v);
+      other.removeItem(k);   // so it's only ever in one place
+    } catch (e) { /* storage blocked: you'll just have to sign in each time */ }
+  },
+  removeItem(k) {
+    try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (e) { /* nothing to remove */ }
+  }
+};
+// Devices that were signed in before the login screen existed were already "staying
+// signed in" (the sign-in was in localStorage), so keep them that way.
+try {
+  if (localStorage.getItem(LS_STAY) === null && localStorage.getItem(AUTH_KEY)) { localStorage.setItem(LS_STAY, "1"); }
+} catch (e) { /* ignore */ }
+
+// The user saved with the sign-in, read straight from storage. Used when we're offline
+// and Supabase can't refresh the sign-in: you can still open your planner.
+function storedUser() {
+  try { const s = JSON.parse(authStorage.getItem(AUTH_KEY) || "null"); return s && s.user && s.user.id ? s.user : null; }
+  catch (e) { return null; }
+}
+
+// Tells the login screen what to show.
+function setAuthState(next, message) {
+  authState = next;
+  authListener(next, message || "");
+}
 
 /* ------------------------------------------------------------ small helpers */
 function readJSON(key, fallback) {
@@ -81,6 +144,17 @@ function readMeta() {
     files: Array.isArray(m.files) ? m.files : [], cleaned: m.cleaned || 0, last: m.last || 0 };
 }
 function saveMeta() { writeJSON(LS_META, meta); }
+function freshMeta(userId) { return { user: userId, base: null, dirty: false, files: [], cleaned: 0, last: 0 }; }
+
+// Clears the planner off this device (data, attachments, the "other copy").
+// Only ever called when the cloud already has everything, or the planner
+// belongs to a different account than the one signing in.
+async function wipeLocal() {
+  try { localStorage.removeItem(LS_DATA); localStorage.removeItem(LS_OTHER); } catch (e) { /* ignore */ }
+  await clearFiles().catch(() => {});
+  load();        // state.data becomes a brand-new empty planner
+  onRemote();    // redraw the (now empty) screens behind the login screen
+}
 
 // The little label in the header ("Saved ✓" / "Synced ✓").
 function headerLabel(text) { const el = $("mp-save"); if (el) { el.textContent = text; } }
@@ -97,7 +171,8 @@ function userIsEditing() {
   const ed = $("mp-modal");
   if (ed && !ed.hidden) { return true; }
   const a = document.activeElement;
-  if (!a || a.closest("#mp-settings")) { return false; }
+  // (Typing in Settings or on the login screen doesn't count: those aren't your planner.)
+  if (!a || a.closest("#mp-settings") || a.closest("#mp-login")) { return false; }
   return a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.isContentEditable;
 }
 
@@ -115,14 +190,18 @@ function loadLibrary() {
   });
 }
 
-// Finds the Project URL + publishable key: Settings first, then js/config.js.
+// Finds the Project URL + publishable key: typed on the login screen first, then js/config.js.
 async function findConnection() {
   const typed = readJSON(LS_CONN, null);
   if (typed && typed.url && typed.key) { return typed; }
   try {
     // A missing config.js is normal (it's optional), so a failed import just means "not set".
     const cfg = await import("./config.js");
-    if (cfg.SUPABASE_URL && cfg.SUPABASE_KEY) { return { url: cfg.SUPABASE_URL, key: cfg.SUPABASE_KEY, fromFile: true }; }
+    if (cfg.SUPABASE_URL && cfg.SUPABASE_KEY) {
+      // Safety net: config.js is published, so refuse to use a secret key that was pasted there by mistake.
+      if (looksSecret(cfg.SUPABASE_KEY)) { lastError = "js/config.js has the SECRET key in it. Replace it with the publishable key."; return null; }
+      return { url: cfg.SUPABASE_URL, key: cfg.SUPABASE_KEY, fromFile: true };
+    }
   } catch (e) { /* no config.js */ }
   return null;
 }
@@ -158,43 +237,163 @@ export async function initSync(redraw) {
   window.addEventListener("offline", () => renderPanel());
   setInterval(() => { if (document.visibilityState === "visible") { syncNow(); } }, PULL_EVERY);
 
+  // Two tabs, two different accounts (possible when "Stay signed in" is off, since each tab
+  // keeps its own sign-in). Both tabs share this device's ONE planner, so when another tab
+  // signs in as someone else, this tab locks itself (back to the login screen) instead of
+  // ever uploading the other person's planner into this account.
+  window.addEventListener("storage", (e) => {
+    if (e.key !== LS_META || !user) { return; }
+    const now = readMeta();
+    if (now.user && now.user !== user.id) {
+      meta = now;          // the planner here now belongs to that other account
+      user = null;
+      renderPanel();
+      setAuthState("out", "Another account signed in on this device (in another tab). Sign in again to keep going.");
+    }
+  });
+
   await connect();
+}
+
+// login.js calls this to hear "show the loading / connect / sign-in screen, or hide it".
+export function onAuth(fn) {
+  authListener = fn;
+  fn(authState, "");
 }
 
 // Creates the Supabase client from the saved URL + key and restores the sign-in.
 async function connect() {
   sb = null; user = null;
+  setAuthState("loading");
   const conn = await findConnection();
-  if (!conn) { renderPanel(); return; }
+  if (!conn) { renderPanel(); setAuthState("connect", lastError); return; }
   try {
     const lib = await loadLibrary();
     sb = lib.createClient(conn.url, conn.key, {
-      // The sign-in is remembered in this browser (localStorage "myplanner.auth"), so you
-      // stay signed in, and it's refreshed automatically before it expires.
-      auth: { persistSession: true, autoRefreshToken: true, storageKey: "myplanner.auth" }
+      // The sign-in is remembered under "myplanner.auth", in localStorage or sessionStorage
+      // depending on "Stay signed in" (see authStorage), and refreshed before it expires.
+      auth: { persistSession: true, autoRefreshToken: true, storageKey: AUTH_KEY, storage: authStorage }
     });
     sb.auth.onAuthStateChange((event, session) => {
       // Supabase's advice: don't call Supabase directly inside this callback, so hop out with setTimeout.
+      // (Ignore the first INITIAL_SESSION event: getSession below handles start-up, including offline.)
+      if (event === "INITIAL_SESSION") { return; }
       setTimeout(() => setUser(session ? session.user : null), 0);
     });
-    const { data } = await sb.auth.getSession();
-    setUser(data && data.session ? data.session.user : null);
+    const { data, error } = await sb.auth.getSession();
+    let u = data && data.session ? data.session.user : null;
+    // Offline (or Supabase unreachable) with an expired sign-in: Supabase can't refresh it,
+    // but you were signed in, so open your planner anyway. Sync catches up once you're online.
+    if (!u && (!navigator.onLine || error)) { u = storedUser(); }
+    await setUser(u);
   } catch (e) {
     lastError = e.message;
     renderPanel();
+    setAuthState("connect", "Couldn't connect: " + e.message);
   }
 }
 
-function setUser(u) {
+async function setUser(u) {
   const changed = (u && u.id) !== (user && user.id);
-  user = u;
   if (u && meta.user !== u.id) {
-    // A different account than last time (or the first time): start the sync memory fresh.
-    meta = { user: u.id, base: null, dirty: false, files: [], cleaned: 0, last: 0 };
+    // A different account than the one whose planner is on this device (or the first time).
+    const someoneElse = !!meta.user;
+    meta = freshMeta(u.id);
     saveMeta();
+    // The planner here is someone else's: clear it so this account starts from its own cloud copy.
+    if (someoneElse) { await wipeLocal(); }
   }
+  if (!u && meta.user && !meta.dirty && !hasPendingSave()) {
+    // Nobody's signed in, and the planner here is safely in the cloud: clear it off this device.
+    meta = freshMeta(null);
+    saveMeta();
+    await wipeLocal();
+  }
+  user = u;
   renderPanel();
+  setAuthState(u ? "in" : "out");
   if (u && changed) { syncNow(); }
+}
+
+/* ------------------------------------------------------------ used by the login screen */
+
+// Turns Supabase's error messages into friendlier ones.
+function friendly(error) {
+  const m = (error && error.message) || String(error || "");
+  if (/invalid login credentials/i.test(m)) { return "That email and password don't match. Try again?"; }
+  if (/signups? not allowed|signup is disabled/i.test(m)) { return "New accounts are turned off for this planner right now."; }
+  if (/email not confirmed/i.test(m)) { return "Check your email and click the confirmation link first."; }
+  if (/already registered|already exists/i.test(m)) { return "That email already has an account. Try SIGN IN."; }
+  if (/failed to fetch|network|load failed/i.test(m)) { return "Can't reach the cloud. Check your internet and try again."; }
+  if (/rate limit/i.test(m)) { return "Too many tries for now. Wait a few minutes and try again."; }
+  return m;
+}
+
+// Saves the Project URL + publishable key typed on the login screen. Returns "" or an error.
+export async function saveConnection(urlText, keyText) {
+  const url = urlText.trim().replace(/\/+$/, "");
+  const key = keyText.trim();
+  if (!/^https:\/\/[a-z0-9-]+\.supabase\.(co|in)$/i.test(url) && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(url)) {
+    return "That doesn't look like a Supabase Project URL (it looks like https://abcd1234.supabase.co).";
+  }
+  if (!key) { return "Paste the publishable key too."; }
+  if (looksSecret(key)) {
+    return "That's the SECRET key. Never put it in the app. Use the publishable key instead, and consider rotating the secret one in Supabase.";
+  }
+  writeJSON(LS_CONN, { url, key });
+  await connect();
+  return "";
+}
+
+// True when the URL + key were typed in on this device (so there's something to "change").
+export function hasTypedConnection() {
+  const c = readJSON(LS_CONN, null);
+  return !!(c && c.url);
+}
+
+// Forgets the typed URL + key and goes back to js/config.js (or the connect step).
+export async function forgetConnection() {
+  localStorage.removeItem(LS_CONN);
+  await connect();
+}
+
+// Sign in. `stay` = the "Stay signed in" box. Returns "" or an error message.
+export async function signIn(email, password, stay) {
+  if (!sb) { return "Not connected yet."; }
+  localStorage.setItem(LS_STAY, stay ? "1" : "0");   // must be set BEFORE signing in (see authStorage)
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  return error ? friendly(error) : "";
+  // (Success: Supabase fires SIGNED_IN, which calls setUser, which hides the login screen.)
+}
+
+// Create an account. Returns { error } or { confirm: true } when Supabase wants the
+// email confirmed first (Supabase › Authentication › Sign In / Providers › "Confirm email").
+export async function signUp(email, password, stay) {
+  if (!sb) { return { error: "Not connected yet." }; }
+  localStorage.setItem(LS_STAY, stay ? "1" : "0");
+  const { data, error } = await sb.auth.signUp({ email, password,
+    options: { emailRedirectTo: location.origin + location.pathname } });
+  if (error) { return { error: friendly(error) }; }
+  // When the email already has an account, Supabase (for privacy) pretends it worked but
+  // returns a user with no "identities". Say so plainly instead.
+  if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+    return { error: "That email already has an account. Try SIGN IN." };
+  }
+  return { confirm: !data.session };
+}
+
+// Sign out. Uploads first. Returns true if some changes COULDN'T be uploaded (e.g. offline):
+// then the planner is kept on this device until you sign back in.
+export async function signOut() {
+  if (!sb) { return false; }
+  if (hasPendingSave()) { flush(); }
+  await syncNow();   // last upload before leaving
+  const unsynced = meta.dirty || !!waitingChoice;
+  waitingChoice = null;
+  // scope "local" = sign out on THIS device only, and it works offline too.
+  await sb.auth.signOut({ scope: "local" });
+  await setUser(null);   // clears the planner off this device if it's all uploaded
+  return unsynced;
 }
 
 /* ------------------------------------------------------------ the sync itself */
@@ -386,11 +585,7 @@ function msg(text, isError) {
 export function renderPanel() {
   const status = $("mp-sync-status");
   if (!status) { return; }
-  const conn = readJSON(LS_CONN, null);
-  $("mp-sync-connect").hidden = !!sb;
-  $("mp-sync-form").hidden = !sb || !!user;
   $("mp-sync-on").hidden = !user;
-  $("mp-sync-forget").hidden = !(conn && conn.url);
   $("mp-sync-choose").hidden = !waitingChoice;
   const other = readJSON(LS_OTHER, null);
   $("mp-sync-other").hidden = !(other && other.data);
@@ -400,7 +595,7 @@ export function renderPanel() {
   } else if (!user) {
     status.textContent = "Connected to Supabase. Sign in to sync this device.";
   } else {
-    let t = "Signed in as " + (user.email || "you") + ". ";
+    let t = "Signed in as " + (user.email || "you") + (staySignedIn() ? " (staying signed in on this device). " : ". ");
     if (waitingChoice) { t += "Waiting for you to choose which copy to keep (below)."; }
     else if (!navigator.onLine) { t += "Offline: changes are saved here and will upload when you're back online."; }
     else if (lastError) { t += "Last sync failed: " + lastError; }
@@ -418,62 +613,17 @@ export function renderPanel() {
 }
 
 function wirePanel() {
-  // 1. Connect: save the Project URL + publishable key in this browser only.
-  $("mp-sync-connect").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const url = $("mp-sync-url").value.trim().replace(/\/+$/, "");
-    const key = $("mp-sync-key").value.trim();
-    if (!/^https:\/\/[a-z0-9-]+\.supabase\.(co|in)$/i.test(url) && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(url)) {
-      msg("That doesn't look like a Supabase Project URL (it looks like https://abcd1234.supabase.co).", true);
-      return;
-    }
-    if (!key) { msg("Paste the publishable key too.", true); return; }
-    if (looksSecret(key)) {
-      msg("That's the SECRET key. Never put it in the app. Use the publishable (or \"anon public\") key instead, and consider rotating the secret one in Supabase.", true);
-      $("mp-sync-key").value = "";
-      return;
-    }
-    writeJSON(LS_CONN, { url, key });
-    $("mp-sync-key").value = "";
-    msg("Connected. Now sign in (or create your account).");
-    connect();
-  });
-
-  // 2. Sign in / create account (email + password; works inside an installed phone app).
-  const creds = () => ({ email: $("mp-sync-email").value.trim(), password: $("mp-sync-pass").value });
-  $("mp-sync-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    msg("Signing in…");
-    const { error } = await sb.auth.signInWithPassword(creds());
-    if (error) { msg(error.message, true); return; }
-    $("mp-sync-pass").value = "";
-    msg("Signed in ✓ Syncing…");
-  });
-  $("mp-sync-signup").addEventListener("click", async () => {
-    const c = creds();
-    if (!c.email || c.password.length < 8) { msg("Enter your email and a password of at least 8 characters.", true); return; }
-    msg("Creating your account…");
-    const { data, error } = await sb.auth.signUp({ email: c.email, password: c.password,
-      options: { emailRedirectTo: location.origin + location.pathname } });
-    if (error) { msg(error.message, true); return; }
-    $("mp-sync-pass").value = "";
-    msg(data.session ? "Account created and signed in ✓" : "Account created. Check your email and click the confirmation link, then sign in here.");
-  });
-
-  // 3. Signed in: sync now, sign out.
+  // Signed in: sync now, sign out. (Signing in happens on the login screen.)
   $("mp-sync-now").addEventListener("click", () => { msg(""); syncNow(); });
   $("mp-sync-out").addEventListener("click", async () => {
-    if (hasPendingSave()) { flush(); }
-    await syncNow();   // last upload before leaving
-    await sb.auth.signOut();
-    msg("Signed out. Your planner stays on this device; it just won't sync until you sign in again.");
-  });
-  $("mp-sync-forget").addEventListener("click", async () => {
-    if (sb && user) { await sb.auth.signOut(); }
-    localStorage.removeItem(LS_CONN);
-    sb = null; user = null; lastError = "";
-    msg("Removed the Supabase details from this browser.");
-    renderPanel();
+    msg("Saving to the cloud, then signing out…");
+    const unsynced = await signOut();
+    msg("");
+    if (unsynced) {
+      toast("Signed out, but some changes couldn't be uploaded yet (offline?). They're kept on this device: sign back in with the same account to upload them.", "error");
+    }
+    // The login screen appears by itself (setUser → onAuth → login.js). Close Settings behind it.
+    document.dispatchEvent(new CustomEvent("mp:signed-out"));
   });
 
   // 4. First-time choice, and downloading the copy that lost a conflict.

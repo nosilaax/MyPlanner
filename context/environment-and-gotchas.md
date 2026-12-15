@@ -28,7 +28,9 @@ Last verified: 2026-12-15
 
 ## Sync gotchas
 - Supabase › Authentication › URL Configuration › Site URL must be where the app runs (e.g. `http://localhost:3000`, now also `https://nosilaax.github.io/MyPlanner/`), or the account confirmation email link goes nowhere useful.
-- A missing `js/config.js` shows as a 404 in the browser console. That's normal (it's optional).
+- `js/config.js` is now published and listed in `sw.js` APP_FILES. Don't delete it (the service worker install would fail); leave its values empty instead if needed.
+- "Signups not allowed" from Supabase = "Allow new users to sign up" is off (the app shows "New accounts are turned off…"). Supabase's built-in email sender only sends a few emails an hour, so several friends signing up at once with "Confirm email" on can hit "rate limit".
+- Testing the login: a pretend `window.supabase` (fake users + rows in localStorage) injected before main.js, run with Playwright + Chrome. Not kept in the app folder.
 - Sync tests used a pretend Supabase injected as `window.supabase` (test scripts not kept in the app folder).
 
 ## Testing (how it was verified)

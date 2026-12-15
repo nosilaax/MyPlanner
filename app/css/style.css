@@ -22,6 +22,26 @@
   --head-transform: none;
 }
 
+/* Primary Pop (the default): red + blue + yellow + green on cream, with a dark
+   navy "pixel" shadow under every card like an old game cartridge label. */
+#mp-app[data-theme="primary-pop"] {
+  --bg-1: #fff4cc; --bg-2: #d9e8ff; --bg-3: #ffffff;
+  --surface: #ffffff; --surface-2: #fff8e1;
+  --text: #1b1f3b; --muted: #59618a;
+  --accent: #d62839; --accent-2: #ffc93c; --accent-3: #1d4ed8; --accent-soft: #ffe0e3;
+  --border: #a9c1f5; --pixel: #1b1f3b; --on-accent: #fff;
+  --green: #2a9d4b;
+  --shadow: 0 10px 28px rgba(29, 78, 216, .14), 0 2px 6px rgba(27, 31, 59, .10);
+  --star-1: #d62839; --star-2: #ffc93c; --star-3: #2a9d4b;
+}
+/* A little 4-color pixel stripe under the header, only on Primary Pop. */
+#mp-app[data-theme="primary-pop"] .mp-header::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -9px; height: 4px;
+  background: linear-gradient(90deg, #d62839 0 25%, #ffc93c 25% 50%, #2a9d4b 50% 75%, #1d4ed8 75% 100%);
+  image-rendering: pixelated;
+}
+#mp-app[data-theme="primary-pop"] .mp-swatch-dot {
+  background: conic-gradient(#d62839 0 25%, #ffc93c 0 50%, #2a9d4b 0 75%, #1d4ed8 0); border-radius: 2px; }
 #mp-app[data-theme="pixel-pink"] {
   --bg-1: #ffe3f1; --bg-2: #ffc9e3; --bg-3: #fff0f7;
   --surface: #fff8fc; --surface-2: #ffeaf4;
@@ -877,4 +897,165 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
   .mp-notes { --note-w: 150px; --note-h: 150px; }
   .mp-file-date { display: none; }
   .mp-brand span { font-size: calc(10px * var(--head-size)); }
+}
+
+/* =====================================================================
+   LOGIN SCREEN (#mp-login, run by js/login.js)
+   It covers the whole app until you're signed in. It always wears the
+   Primary Pop colors (login.js switches the theme while it's showing).
+   Animations use steps(...) so they move in chunky "frames" like an
+   old game, instead of smoothly.
+   ===================================================================== */
+.mp-login {
+  position: fixed; inset: 0; z-index: 90; overflow-y: auto;
+  display: flex; align-items: center; justify-content: center;
+  padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+  /* sky: light blue at the top fading to cream, with a soft pixel "grid" over it */
+  background:
+    repeating-linear-gradient(0deg, rgba(29, 78, 216, .05) 0 2px, transparent 2px 24px),
+    repeating-linear-gradient(90deg, rgba(29, 78, 216, .05) 0 2px, transparent 2px 24px),
+    linear-gradient(180deg, #bcd6ff 0%, #e4efff 45%, #fff4cc 100%);
+  font-family: var(--font-body); color: var(--text);
+}
+/* Leaving: an "iris wipe" (a shrinking circle), like the end of a level in old games. */
+.mp-login.is-leaving { animation: mp-iris .7s steps(8) forwards; pointer-events: none; }
+@keyframes mp-iris { from { clip-path: circle(110% at 50% 50%); } to { clip-path: circle(0% at 50% 50%); } }
+
+/* --- the moving background bits --- */
+.mp-login-sky { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+/* Pixel clouds: one white block with two "bumps" (::before/::after), drifting sideways forever. */
+.mp-cloud { position: absolute; left: -160px; width: 96px; height: 24px; background: #fff;
+  box-shadow: 0 4px 0 #d5e3ff; animation: mp-drift 38s linear infinite; }
+.mp-cloud::before, .mp-cloud::after { content: ""; position: absolute; background: #fff; }
+.mp-cloud::before { width: 40px; height: 16px; left: 16px; top: -16px; }
+.mp-cloud::after  { width: 24px; height: 8px;  left: 48px; top: -24px; }
+.mp-cloud.c1 { top: 9%; }
+.mp-cloud.c2 { top: 26%; transform: scale(.7); animation-duration: 52s; animation-delay: -20s; }
+.mp-cloud.c3 { top: 64%; transform: scale(1.2); animation-duration: 64s; animation-delay: -40s; opacity: .85; }
+@keyframes mp-drift { from { left: -160px; } to { left: calc(100% + 160px); } }
+/* Twinkling stars + floating hearts, placed by login.js */
+.mp-login-sky svg { position: absolute; image-rendering: pixelated; }
+.mp-login-sky .tw { animation: mp-twinkle 2.4s steps(3) infinite; }
+.mp-login-sky .fl { animation: mp-float 7s steps(14) infinite; opacity: 0; }
+@keyframes mp-float { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateY(-120px); opacity: 0; } }
+/* Pixel grass along the bottom: green blocks with a jagged top edge */
+.mp-login-grass { position: fixed; left: 0; right: 0; bottom: 0; height: 22px; pointer-events: none;
+  background: linear-gradient(180deg, transparent 0 6px, #2a9d4b 6px 14px, #1f7a3a 14px);
+  -webkit-mask: linear-gradient(90deg, #000 0 8px, transparent 8px 8px) top / 16px 6px repeat-x, linear-gradient(#000, #000) 0 6px / 100% 16px no-repeat;
+          mask: linear-gradient(90deg, #000 0 8px, transparent 8px 8px) top / 16px 6px repeat-x, linear-gradient(#000, #000) 0 6px / 100% 16px no-repeat; }
+
+/* --- the middle column --- */
+.mp-login-stage { position: relative; width: 100%; max-width: 380px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+
+/* The planner buddy: a little pixel notebook that hops and blinks. */
+.mp-buddy { width: 64px; height: 64px; animation: mp-hop .5s steps(2, jump-none) infinite alternate; }
+.mp-buddy .eye { animation: mp-blink-eye 4s steps(1) infinite; transform-origin: center; transform-box: fill-box; }
+@keyframes mp-blink-eye { 0%, 92%, 100% { transform: scaleY(1); } 94%, 98% { transform: scaleY(.15); } }
+.mp-buddy.is-happy { animation: mp-jump .4s steps(4) 3; }
+.mp-buddy.is-sad { animation: mp-shake .3s steps(4) 2; }
+@keyframes mp-jump { 50% { transform: translateY(-22px); } }
+
+/* "MyPlanner" in the pixel font, each letter its own color, bobbing in a wave. */
+.mp-login-logo { margin: 0; font-family: var(--font-head); font-size: 22px; letter-spacing: 2px; line-height: 1.2;
+  display: flex; text-shadow: 3px 3px 0 #1b1f3b; }
+.mp-login-logo span { display: inline-block; animation: mp-wave 1.2s steps(3) infinite; }
+.mp-login-logo span:nth-child(4n+1) { color: #d62839; }
+.mp-login-logo span:nth-child(4n+2) { color: #ffc93c; }
+.mp-login-logo span:nth-child(4n+3) { color: #2a9d4b; }
+.mp-login-logo span:nth-child(4n+4) { color: #1d4ed8; }
+@keyframes mp-wave { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+.mp-login-press { margin: -4px 0 0; font-family: var(--font-head); font-size: 9px; color: #1b1f3b; letter-spacing: 1px;
+  animation: mp-blink 1s steps(1) infinite; }
+
+/* The "window": an early-2000s desktop window with a title bar and 3 buttons. */
+.mp-win { width: 100%; background: #fff; border: 3px solid #1b1f3b; box-shadow: 6px 6px 0 #1b1f3b; border-radius: 0;
+  animation: mp-pop .35s steps(4) both; }
+/* mp-pop stays in the list so it isn't replayed when the shake ends (animations are matched by name) */
+.mp-win.is-shaking { animation: mp-pop .35s steps(4) both, mp-shake .3s steps(4) 2; }
+.mp-win-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px;
+  background: linear-gradient(90deg, #1d4ed8, #4b7bf0); color: #fff;
+  font-family: var(--font-head); font-size: 9px; letter-spacing: 1px; border-bottom: 3px solid #1b1f3b; }
+.mp-win-bar .mp-icon { width: 12px; height: 12px; color: #ffc93c; margin-right: 6px; }
+.mp-win-btns { display: flex; gap: 4px; }
+.mp-win-btns i { width: 14px; height: 14px; border: 2px solid #1b1f3b; display: block; }
+.mp-win-btns i:nth-child(1) { background: #ffc93c; }
+.mp-win-btns i:nth-child(2) { background: #2a9d4b; }
+.mp-win-btns i:nth-child(3) { background: #d62839; }
+.mp-win-body { padding: 16px; }
+
+/* Sign in / New player tabs */
+.mp-login-tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+.mp-login-tab { flex: 1; padding: 9px 6px; cursor: pointer; font-family: var(--font-head); font-size: 9px; letter-spacing: .5px;
+  background: #eef3ff; color: #59618a; border: 2px solid #1b1f3b; box-shadow: 3px 3px 0 #1b1f3b; }
+.mp-login-tab[aria-selected="true"] { background: #ffc93c; color: #1b1f3b; }
+.mp-login-tab:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #1b1f3b; }
+
+.mp-login-form { display: flex; flex-direction: column; gap: 10px; }
+.mp-login-form label { display: flex; flex-direction: column; gap: 4px; font-family: var(--font-head); font-size: 8px; letter-spacing: .5px; color: #1d4ed8; }
+.mp-login-form .mp-input { border-radius: 0; border-color: #1b1f3b; font-size: 16px; /* 16px stops iPhones zooming in */ }
+.mp-login-form .mp-input:focus { border-color: #d62839; box-shadow: 3px 3px 0 #ffc93c; }
+.mp-login-help { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
+
+/* "Stay signed in": a chunky pixel checkbox. The real checkbox is still there (for keyboards and
+   screen readers), just drawn over with a square that fills green with a pixel tick. */
+.mp-login-stay { flex-direction: row !important; align-items: center; gap: 10px !important; cursor: pointer;
+  font-family: var(--font-body) !important; font-size: 13px !important; color: var(--text) !important; letter-spacing: 0 !important; }
+.mp-login-stay input { appearance: none; -webkit-appearance: none; margin: 0; flex: none; width: 20px; height: 20px; cursor: pointer;
+  border: 2px solid #1b1f3b; background: #fff; box-shadow: 2px 2px 0 #1b1f3b; display: grid; place-items: center; }
+.mp-login-stay input:checked { background: #2a9d4b; }
+.mp-login-stay input:checked::after { content: ""; width: 9px; height: 5px; margin-top: -3px;
+  border-left: 3px solid #fff; border-bottom: 3px solid #fff; transform: rotate(-45deg); }
+.mp-login-stay input:focus-visible { outline: 3px solid #ffc93c; outline-offset: 2px; }
+
+/* The big START button: red, with a hard shadow that "presses in" when tapped. */
+.mp-login-go { margin-top: 4px; padding: 13px 10px; cursor: pointer; font-family: var(--font-head); font-size: 11px; letter-spacing: 1px;
+  background: #d62839; color: #fff; border: 3px solid #1b1f3b; box-shadow: 4px 4px 0 #1b1f3b; }
+.mp-login-go:hover { background: #b81f2f; }
+.mp-login-go:active, .mp-login-go:disabled { transform: translate(3px, 3px); box-shadow: 1px 1px 0 #1b1f3b; }
+.mp-login-go:disabled { cursor: wait; background: #59618a; }
+.mp-login-go .arrow { display: inline-block; animation: mp-nudge .6s steps(2) infinite; }
+@keyframes mp-nudge { 50% { transform: translateX(3px); } }
+.mp-login-link { align-self: center; background: none; border: 0; padding: 4px; cursor: pointer; color: #1d4ed8; font-size: 12px; text-decoration: underline; }
+
+/* Messages under the form (errors in red, good news in green) */
+.mp-login-msg { margin: 0; min-height: 1em; font-size: 13px; line-height: 1.4; }
+.mp-login-msg.is-error { color: #d62839; }
+.mp-login-msg.is-ok { color: #1f7a3a; }
+
+/* LOADING bar: 10 blocks that fill one at a time in the 4 colors. */
+.mp-login-loading { text-align: center; padding: 8px 0; }
+.mp-login-loading p { margin: 0 0 12px; font-family: var(--font-head); font-size: 10px; letter-spacing: 1px; }
+.mp-login-loading p::after { content: ""; animation: mp-dots 1.2s steps(4) infinite; }
+@keyframes mp-dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+.mp-login-bar { display: flex; gap: 3px; padding: 3px; border: 3px solid #1b1f3b; }
+.mp-login-bar i { flex: 1; height: 14px; animation: mp-fill 1.6s steps(1) infinite; opacity: 0; }
+.mp-login-bar i:nth-child(4n+1) { background: #d62839; }
+.mp-login-bar i:nth-child(4n+2) { background: #ffc93c; }
+.mp-login-bar i:nth-child(4n+3) { background: #2a9d4b; }
+.mp-login-bar i:nth-child(4n+4) { background: #1d4ed8; }
+@keyframes mp-fill { 0% { opacity: 0; } 10%, 100% { opacity: 1; } }
+
+/* LEVEL UP! (shown for a moment after signing in) */
+.mp-login-win { text-align: center; padding: 14px 0; }
+.mp-login-win b { display: block; font-family: var(--font-head); font-size: 16px; color: #2a9d4b; text-shadow: 2px 2px 0 #1b1f3b;
+  animation: mp-pop .3s steps(3) both, mp-blink .4s steps(1) 3 .3s; }
+.mp-login-win span { display: block; margin-top: 10px; font-size: 13px; }
+/* Pixel confetti from the window (login.js adds the squares) */
+.mp-login-bit { position: absolute; width: 8px; height: 8px; left: 50%; top: 40%; animation: mp-burst .8s steps(8) forwards; z-index: 2; }
+
+/* Scrolling "marquee" line at the bottom, very 2003. */
+.mp-login-ticker { width: 100%; overflow: hidden; white-space: nowrap; border: 2px solid #1b1f3b; background: #1b1f3b; color: #ffc93c;
+  font-family: var(--font-head); font-size: 8px; letter-spacing: 1px; padding: 6px 0; }
+.mp-login-ticker span { display: inline-block; padding-left: 100%; animation: mp-marquee 16s linear infinite; }
+@keyframes mp-marquee { to { transform: translateX(-100%); } }
+.mp-login-foot { margin: 0; font-size: 11px; color: #59618a; text-align: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mp-login *, .mp-login { animation: none !important; }
+  .mp-login-bar i, .mp-login-sky .fl { opacity: 1; }
+  .mp-login-ticker span { padding-left: 0; }
+}
+@media (max-width: 380px) {
+  .mp-login-logo { font-size: 18px; }
+  .mp-win-body { padding: 12px; }
 }

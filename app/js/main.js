@@ -2,19 +2,21 @@
    main.js — the starting point. index.html loads only this file;
    it pulls in the others with `import`.
 
-   It does 5 things:
+   It does 6 things:
      1. load your saved data and apply your theme
      2. "wire up" every screen (attach the click/typing handlers)
      3. switch screens when the address ends in #home / #board / #calendar
         (so the phone's Back button works, and a refresh stays put)
      4. register the service worker, which makes the app installable
         and lets it open without internet
-     5. start cloud sync (sync.js), if it's been set up
+     5. put up the login screen (login.js) — nobody gets in without signing in
+     6. start cloud sync + sign-in (sync.js), which tells the login screen when you're in
    ===================================================================== */
 import { app, $, toast } from "./utils.js";
-import { state, load, flush, hasPendingSave, askPersistentStorage, LS_DATA, LS_THEME, normalize } from "./store.js";
+import { state, load, save, flush, hasPendingSave, askPersistentStorage, LS_DATA, LS_THEME, normalize } from "./store.js";
 import { sweepOrphans } from "./files.js";
 import { applyTheme, wireThemeMenu, sprinkleStars, DEFAULT_THEME } from "./themes.js";
+import { initLogin } from "./login.js";
 import { greet, renderSubline, renderStats } from "./home.js";
 import { renderTodos, wireTodos, syncBoxTitles } from "./todos.js";
 import { renderNotes, layoutNotes, wireReminders, primeReminderAlerts } from "./notes.js";
@@ -92,10 +94,6 @@ function boot() {
   window.addEventListener("hashchange", route);
   route();
   renderStats();
-  primeReminderAlerts();
-  if (!returning) {
-    toast("Welcome to your planner! Set your name in ⚙ Settings, and add the app to your home screen from your browser's menu.");
-  }
 
   // Tidy up attachment files that no card points to (e.g. if the app closed mid-upload).
   const keep = [];
@@ -104,12 +102,41 @@ function boot() {
 
   askPersistentStorage();
 
-  // Cloud sync (Supabase). Does nothing until it's set up in Settings › Sync.
-  // When another device's changes arrive, everything is redrawn.
+  // The login screen goes up first (it starts on "LOADING…"). enterPlanner runs once you're in.
+  initLogin(() => enterPlanner(returning));
+
+  // Cloud sync + sign-in (Supabase). It checks whether you're already signed in and tells
+  // the login screen. When another device's changes arrive, everything is redrawn.
   initSync(() => { syncBoxTitles(); renderAll(); });
 
   // The greeting ("Good morning") and due-date highlights change over the day.
   setInterval(() => { renderSubline(); renderStats(); if (state.view === "board") { renderBoard(); } }, 5 * 60 * 1000);
+}
+
+/* ------------------------------------------------------------ once you're signed in */
+const LS_THEME_INTRO = "myplanner.themeIntro";   // "1" once this device has switched to Primary Pop
+let welcomed = false;
+
+function enterPlanner(returning) {
+  // One time per device: switch to the new default theme, Primary Pop (added 2026-12-15).
+  // After that, whatever you pick in the Theme menu sticks.
+  let introDone = true;
+  try { introDone = localStorage.getItem(LS_THEME_INTRO) === "1"; localStorage.setItem(LS_THEME_INTRO, "1"); } catch (e) { /* fine */ }
+  if (!introDone && state.data.theme !== DEFAULT_THEME) {
+    state.data.theme = DEFAULT_THEME;
+    applyTheme(DEFAULT_THEME);
+    save();
+    document.dispatchEvent(new CustomEvent("mp:theme"));
+  }
+
+  greet();
+  renderAll();
+  // Pop up today's reminders (only now, so they never show on top of the login screen).
+  primeReminderAlerts();
+  if (!returning && !welcomed) {
+    toast("Welcome to your planner! Set your name in ⚙ Settings, and add the app to your home screen from your browser's menu.");
+  }
+  welcomed = true;
 }
 
 /* ------------------------------------------------------------ never lose a change */

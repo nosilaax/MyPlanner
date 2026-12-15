@@ -18,7 +18,7 @@
 
   <!-- PWA bits: these make "Add to Home Screen" install it like an app -->
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#ff4fa3">
+  <meta name="theme-color" content="#1d4ed8">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -31,7 +31,7 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<div id="mp-app" data-theme="pixel-pink" data-view="home">
+<div id="mp-app" data-theme="primary-pop" data-view="home">
 
   <!-- Pixel-art icons. Each <symbol> is drawn once here and reused anywhere with <use href="#px-..."/>. -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -84,6 +84,93 @@
     </defs>
   </svg>
   <div class="mp-stars" aria-hidden="true"></div>
+
+  <!-- ===================================================== LOGIN SCREEN
+       Covers everything until you're signed in (js/login.js runs it).
+       It has 4 "panes", and only one shows at a time:
+         loading  = checking if you're already signed in
+         connect  = this device doesn't know where the cloud is yet (only if js/config.js is missing)
+         auth     = Sign in / New player tabs with the email + password form
+         win      = "LEVEL UP!" for a second after signing in
+  -->
+  <section id="mp-login" class="mp-login" aria-labelledby="mp-login-title">
+    <!-- Decoration only: clouds, grass, and stars/hearts that login.js scatters -->
+    <div class="mp-login-sky" id="mp-login-sky" aria-hidden="true">
+      <div class="mp-cloud c1"></div><div class="mp-cloud c2"></div><div class="mp-cloud c3"></div>
+    </div>
+    <div class="mp-login-grass" aria-hidden="true"></div>
+
+    <div class="mp-login-stage">
+      <!-- The planner buddy: a pixel notebook with blinking eyes (16 x 16 "pixels") -->
+      <svg id="mp-buddy" class="mp-buddy" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="2" y="1" width="12" height="14" fill="#1b1f3b"/>
+        <rect x="3" y="2" width="10" height="12" fill="#1d4ed8"/>
+        <rect x="3" y="2" width="2" height="12" fill="#d62839"/>
+        <rect x="6" y="4" width="6" height="7" fill="#fff4cc"/>
+        <rect class="eye" x="7" y="6" width="1" height="2" fill="#1b1f3b"/>
+        <rect class="eye" x="10" y="6" width="1" height="2" fill="#1b1f3b"/>
+        <rect x="8" y="9" width="2" height="1" fill="#d62839"/>
+        <rect x="6" y="9" width="1" height="1" fill="#ffb3c1"/><rect x="11" y="9" width="1" height="1" fill="#ffb3c1"/>
+        <rect x="12" y="12" width="1" height="2" fill="#ffc93c"/><rect x="11" y="13" width="3" height="1" fill="#ffc93c"/>
+      </svg>
+      <!-- Each letter is its own <span> so it can bob in a wave (see .mp-login-logo in style.css) -->
+      <h1 id="mp-login-title" class="mp-login-logo" aria-label="MyPlanner">
+        <span aria-hidden="true">M</span><span aria-hidden="true">y</span><span aria-hidden="true">P</span><span aria-hidden="true">l</span><span aria-hidden="true">a</span><span aria-hidden="true">n</span><span aria-hidden="true">n</span><span aria-hidden="true">e</span><span aria-hidden="true">r</span>
+      </h1>
+      <p class="mp-login-press" aria-hidden="true">&#9733; PRESS START &#9733;</p>
+
+      <div id="mp-login-win-box" class="mp-win">
+        <div class="mp-win-bar">
+          <span><svg class="mp-icon"><use href="#px-heart"/></svg><span id="mp-login-wintitle">login.exe</span></span>
+          <span class="mp-win-btns" aria-hidden="true"><i></i><i></i><i></i></span>
+        </div>
+        <div class="mp-win-body">
+
+          <!-- Pane 1: loading -->
+          <div id="mp-login-loading" class="mp-login-loading" role="status">
+            <p>LOADING</p>
+            <div class="mp-login-bar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+
+          <!-- Pane 2: connect (only when the app wasn't given the Supabase details in js/config.js) -->
+          <form id="mp-login-connect" class="mp-login-form" autocomplete="off" hidden>
+            <p class="mp-login-help">First time on this device: tell it where your planner's cloud is. From Supabase &rsaquo; Project Settings &rsaquo; API Keys, copy the Project URL and the <b>publishable</b> key (never the secret one). They're kept in this browser only.</p>
+            <label>PROJECT URL<input id="mp-login-url" class="mp-input" type="url" placeholder="https://xxxx.supabase.co"></label>
+            <label>PUBLISHABLE KEY<input id="mp-login-key" class="mp-input" type="password" placeholder="sb_publishable_&hellip;"></label>
+            <button class="mp-login-go" type="submit"><span class="arrow">&#9654;</span> CONNECT</button>
+            <p id="mp-login-connect-msg" class="mp-login-msg" aria-live="polite"></p>
+          </form>
+
+          <!-- Pane 3: sign in / create account -->
+          <div id="mp-login-auth" hidden>
+            <div class="mp-login-tabs" role="tablist" aria-label="Sign in or create an account">
+              <button id="mp-login-tab-in" class="mp-login-tab" type="button" role="tab" aria-selected="true" aria-controls="mp-login-form">SIGN IN</button>
+              <button id="mp-login-tab-up" class="mp-login-tab" type="button" role="tab" aria-selected="false" aria-controls="mp-login-form">NEW PLAYER</button>
+            </div>
+            <form id="mp-login-form" class="mp-login-form" role="tabpanel">
+              <label>EMAIL<input id="mp-login-email" class="mp-input" type="email" autocomplete="username" required></label>
+              <label>PASSWORD<input id="mp-login-pass" class="mp-input" type="password" autocomplete="current-password" required></label>
+              <!-- Only shown on the New player tab -->
+              <label id="mp-login-pass2-row" hidden>TYPE IT AGAIN<input id="mp-login-pass2" class="mp-input" type="password" autocomplete="new-password"></label>
+              <label class="mp-login-stay"><input id="mp-login-stay" type="checkbox"> Stay signed in on this device</label>
+              <button id="mp-login-go" class="mp-login-go" type="submit"><span class="arrow">&#9654;</span> <span id="mp-login-go-text">START</span></button>
+              <p id="mp-login-msg" class="mp-login-msg" aria-live="polite"></p>
+              <button id="mp-login-change" class="mp-login-link" type="button" hidden>Forget the Supabase details typed on this device</button>
+            </form>
+          </div>
+
+          <!-- Pane 4: success -->
+          <div id="mp-login-win" class="mp-login-win" role="status" hidden>
+            <b>&#9733; LEVEL UP! &#9733;</b>
+            <span id="mp-login-win-text">Loading your planner&hellip;</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="mp-login-ticker" aria-hidden="true"><span>&#9733; WELCOME TO MYPLANNER &#9733; TO-DOS &#9829; STICKY NOTES &#9829; BOARD &#9829; CALENDAR &#9733; INSERT COIN TO CONTINUE &#9733; HAVE A GREAT DAY &#9733;</span></div>
+      <p class="mp-login-foot">&#9829; best viewed on any screen &#9829;</p>
+    </div>
+  </section>
 
   <!-- ===================================================== header (logo, screen tabs, theme, settings) -->
   <header class="mp-header">
@@ -323,24 +410,9 @@
           </div>
         </form>
         <div class="mp-field" id="mp-sync">
-          <span class="mp-field-label">Sync (phone &#8644; computer)</span>
+          <span class="mp-field-label">Account &amp; sync (phone &#8644; computer)</span>
           <p id="mp-sync-status" class="mp-small mp-muted mp-set-p"></p>
-          <!-- Step 1: where your Supabase project is. Saved in THIS browser only, never in the code. -->
-          <form id="mp-sync-connect" class="mp-sync-form" autocomplete="off" hidden>
-            <p class="mp-small mp-muted mp-set-p">From Supabase › Project Settings › API Keys: the Project URL and the <b>publishable</b> key (never the secret one). They're kept only in this browser.</p>
-            <input id="mp-sync-url" class="mp-input" type="url" placeholder="https://xxxx.supabase.co" aria-label="Supabase Project URL">
-            <input id="mp-sync-key" class="mp-input" type="password" placeholder="sb_publishable_…" aria-label="Supabase publishable key">
-            <div class="mp-pop-row"><button class="mp-btn mp-btn-sm mp-btn-primary" type="submit">Connect to Supabase</button></div>
-          </form>
-          <!-- Step 2: sign in. -->
-          <form id="mp-sync-form" class="mp-sync-form" hidden>
-            <input id="mp-sync-email" class="mp-input" type="email" autocomplete="username" placeholder="Email" aria-label="Email">
-            <input id="mp-sync-pass" class="mp-input" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
-            <div class="mp-pop-row">
-              <button class="mp-btn mp-btn-sm mp-btn-primary" type="submit">Sign in</button>
-              <button id="mp-sync-signup" class="mp-btn mp-btn-sm" type="button">Create my account</button>
-            </div>
-          </form>
+          <!-- Signing in and creating an account happen on the login screen (js/login.js). -->
           <div id="mp-sync-on" class="mp-pop-row" hidden>
             <button id="mp-sync-now" class="mp-btn mp-btn-sm mp-btn-primary" type="button">Sync now</button>
             <button id="mp-sync-out" class="mp-btn mp-btn-sm" type="button">Sign out</button>
@@ -359,7 +431,6 @@
             <button id="mp-sync-other-clear" class="mp-btn mp-btn-sm" type="button">Forget it</button>
           </div>
           <p id="mp-sync-msg" class="mp-small mp-set-p" aria-live="polite"></p>
-          <div class="mp-pop-row"><button id="mp-sync-forget" class="mp-btn mp-btn-sm" type="button" hidden>Disconnect Supabase on this device</button></div>
         </div>
         <div class="mp-field">
           <span class="mp-field-label">Backup</span>

@@ -1,5 +1,4 @@
-# Your own Supabase connection details (optional file; see app/js/config.example.js)
-app/js/config.js
+# (app/js/config.js is published on purpose since 2026-12-15: URL + PUBLISHABLE key only.)
 # Never commit backups of your planner data
 *backup*.json
 myplanner-other-copy-*.json

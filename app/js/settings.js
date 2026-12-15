@@ -131,6 +131,8 @@ function applyImport() {
 export function wireSettings(onNameChange) {
   $("mp-settings-btn").addEventListener("click", openSettings);
   $("mp-set-x").addEventListener("click", closeSettings);
+  // Signing out (Settings › Account & sync) brings up the login screen: close Settings behind it.
+  document.addEventListener("mp:signed-out", () => { if (!$("mp-settings").hidden) { closeSettings(); } });
   $("mp-set-backdrop").addEventListener("click", closeSettings);
   $("mp-set-name-form").addEventListener("submit", (e) => {
     e.preventDefault();

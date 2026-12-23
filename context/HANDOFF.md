@@ -3,10 +3,10 @@
 **Read this first when picking up the work.** It's the short "where are we right now" note.
 Rewrite it (don't append) at the end of every session. The lasting overview is `context\CONTEXT.md`; history is in `context\session-log.md`.
 
-Last updated: 2026-12-23 (corner resizing built, sw v23, waiting for Ali's OK to publish)
+Last updated: 2026-12-23 (corner resizing live, sw v23)
 
 ## Where things stand
-- **2026-12-23, on branch `claude/project-thread-lcga2f` (PR open, NOT live until Ali says yes):** Home modules are resized by dragging a bottom corner (width + height, `h`); the size buttons and the photo Height choice are gone. Refresh every device once live (an old copy drops `h`).
+- **2026-12-23, live (PR 3, Ali OK'd):** Home modules are resized by dragging a bottom corner (width + height, `h`); the size buttons and the photo Height choice are gone. Refresh every device (an old copy drops `h`).
 - **2026-12-23, live (PR 2, Ali OK'd):** customizable Home: pencil on the Welcome box, drag modules between rows, widths 1/4 to full, empty space, photo modules with borders. See "Customizable Home" in `app-structure.md`. Refresh the app on every device: an old copy still open drops the new `home` field when it saves.
 - **2026-12-23, live (PR 1, Ali OK'd):** recurring to-dos (`js/repeat.js`, picker in the to-do edit form, 12 AM reset). Rules in `app-structure.md`. Refresh the app on every device (an old copy still open drops the new `repeat` field when it saves).
 - Live at https://nosilaax.github.io/MyPlanner/ up to batch 10 (8e795c6, sw v16; Ali's PC pulled). Then Ali's Google Client ID went into `app\js\google-config.js` (sw v17), so the Google import is switched on. Clean up calendar opened from Settings now shows in front of Settings (`#mp-clean-modal` z-index 95), sw v18 (live). **Live (sw v20, 2026-12-15):** Calendar: click an empty part of a day → mini quick-add pop-up (title → all-day event, or More details…); double-click → day pop-out (whole day big, ◀ ▶ days, + Event / + Card; single click waits 280 ms so a double never also opens the mini pop-up). Plus Calendar "Categories ▾" filter (Show all default, Untick all, one tick per category; to-do/card/event categories joined BY NAME with sticky-note categories; "No category"; saved as `state.data.calHide` = the hidden names, so it syncs) + the pixel-home Skip button can't fire twice (it doubled the reminder toast).

@@ -61,6 +61,7 @@
        files = attachment ids already uploaded from here
    ===================================================================== */
 import { mindBusy } from "./mindmap.js";
+import { todoBusy } from "./todos.js";
 import { $, toast } from "./utils.js";
 import { state, onSaved, replaceData, savedDoc, persistable, flush, hasPendingSave, load, DATA_VERSION, LS_DATA } from "./store.js";
 import { getFile, putFile, clearFiles } from "./files.js";
@@ -172,10 +173,12 @@ function userIsEditing() {
   const ed = $("mp-modal");
   if (ed && !ed.hidden) { return true; }
   if (mindBusy()) { return true; }   // holding a Mind Map bubble, or typing a thought
+  if (todoBusy()) { return true; }   // editing a to-do (the focus may be on a button there, not a text box)
   const a = document.activeElement;
   // (Typing in Settings or on the login screen doesn't count: those aren't your planner.)
   if (!a || a.closest("#mp-settings") || a.closest("#mp-login")) { return false; }
-  return a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.isContentEditable;
+  // (A checkbox keeps the focus after you tick it. That isn't typing, so it mustn't hold sync up.)
+  return (a.tagName === "INPUT" && a.type !== "checkbox") || a.tagName === "TEXTAREA" || a.isContentEditable;
 }
 
 // Loads the Supabase library (vendor/supabase.js) only when sync is set up, so the

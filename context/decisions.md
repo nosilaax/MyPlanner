@@ -48,3 +48,4 @@ Part of the MyPlanner context. Newest first.
 
 - **2026-12-15 Calendar category filter** saves the HIDDEN categories (`calHide`), not the shown ones, so a category you make later shows up without re-ticking. Reminders have their own sticky-note categories; the filter joins them with the to-do/card/event categories by name instead of keeping two lists.
 - **2026-12-15 Calendar day clicks**: single click = quick add, double click = day pop-out (Ali). The single click waits 280 ms before opening its pop-up so a double click never triggers both; picking the day itself happens at once.
+- **2026-12-23 Recurring to-dos** reset by un-checking the same to-do (Ali: "reset 12am"), not by making copies. Between reset days a finished one stays on the list, checked, with "back Fri". "Every other" counts from the first matching day on or after the day it was set up.

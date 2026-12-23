@@ -24,7 +24,9 @@
        weekly: [to-do, ...],      the This Week tab
        boxes:  [category, ...]   categories for both tabs (each says which tab it's in)
      },
-       to-do      = { id, text, done, box, desc }        box "" = running list
+       to-do      = { id, text, done, box, desc, repeat, doneOn }        box "" = running list
+                    repeat = null, or when a recurring to-do resets (see repeat.js)
+                    doneOn = "YYYY-MM-DD" it was checked off ("" = not done)
        category  = { id, list:"daily"|"weekly", kind:"custom"|"card", title, color, collapsed, card? }
                     a "card" category is linked to a board card (card = the card's id)
      categories: [{ id, name, color }],                 YOUR sticky-note categories (built-ins aren't stored)
@@ -55,6 +57,7 @@
    }
    ===================================================================== */
 import { normalizeAvatar } from "./avatar.js";
+import { normRepeat, resetIfDue } from "./repeat.js";
 import { $, uid, parseDay, toast } from "./utils.js";
 
 export const LS_DATA = "myplanner.data";     // localStorage key for everything
@@ -298,8 +301,14 @@ function normTodos(t, board) {
     (Array.isArray(t[list]) ? t[list] : []).forEach((i) => {
       if (!i || typeof i.text !== "string" || !i.text.trim()) { return; }
       const b = byId[i.box] && byId[i.box].list === list ? byId[i.box] : null;
-      out[list].push({ id: typeof i.id === "string" && i.id ? i.id : uid(), text: i.text.slice(0, 500), done: !!i.done,
-        box: b ? b.id : "", desc: str(i.desc, 2000) });
+      const todo = { id: typeof i.id === "string" && i.id ? i.id : uid(), text: i.text.slice(0, 500), done: !!i.done,
+        box: b ? b.id : "", desc: str(i.desc, 2000), repeat: normRepeat(i.repeat),
+        doneOn: i.done && parseDay(i.doneOn) ? i.doneOn : "" };
+      // A recurring to-do that was checked off before its latest reset day comes back un-checked.
+      // This runs on everything that's loaded (this device, the cloud, a backup). It does NOT save:
+      // a save would make this device's copy look "newest" and could beat real changes from your phone.
+      resetIfDue(todo);
+      out[list].push(todo);
     });
   });
   return out;

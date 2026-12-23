@@ -18,7 +18,8 @@ Last verified: 2026-12-15 against the code in `app\` (sw.js v13).
 | `js/utils.js` | Shared helpers: elements, dates, `dueStatus()` (Coming up/Due/Overdue rule), toasts, colors |
 | `js/themes.js` | Theme list + menu (groups: Fun, Character themes, Basic), background stars, `DARK_THEMES`, `refreshThemeExtras()` |
 | `js/home.js` | Greeting, stat chips, confetti |
-| `js/todos.js` | To-dos and to-do categories (in the code: "boxes") |
+| `js/todos.js` | To-dos and to-do categories (in the code: "boxes"), incl. the "Recurring task" picker in the edit form |
+| `js/repeat.js` | Rules for recurring to-dos: next reset day, un-check when due, words for the label (date math only) |
 | `js/notes.js` | Sticky-note reminders |
 | `js/board.js` | Buckets, cards, drag/drop, bucket pop-over |
 | `js/editor.js` | Card editor: fields, rich text (`cleanHtml` sanitizer), checklist, attachments |
@@ -43,7 +44,7 @@ Modules talk to each other by importing functions, plus a few browser events for
 ## Data model (version 1)
 Saved as JSON in localStorage key `myplanner.data` (theme also in `myplanner.theme`). Full shape is documented at the top of `js/store.js`. Summary:
 - `name`, `theme`
-- `todos.daily[]`, `todos.weekly[]`: `{id, text, done, box, desc}` (`box` "" = running list)
+- `todos.daily[]`, `todos.weekly[]`: `{id, text, done, box, desc, repeat, doneOn}` (`box` "" = running list; `repeat` = null or `{freq, every, days, date, start}`, see repeat.js; `doneOn` = day it was checked off)
 - `todos.boxes[]`: `{id, list, kind: "custom"|"card", title, color, collapsed, card?}`
 - `categories[]` (custom only) and `reminders[]`: `{id, text, body, created, due, cat, x, y}`
 - `board.buckets[]`: `{id, name, color, wip, done}` (array order = column order)
@@ -81,6 +82,7 @@ Keys starting with `_` are screen-only and never saved.
 
 ## Behaviors worth knowing
 - **Card categories:** a to-do category linked to a card is that card's checklist (card shows `2/5`). Title follows the card. Greys out when the card is in a Done bucket or deleted. Steps can also be added from the card editor (goes to the Today category, created if needed).
+- **Recurring to-dos:** un-check at 12 AM (device time) on their reset days. Worked out from `doneOn` + the schedule in `resetIfDue`, run by `normTodos` (every load / cloud copy) and by `watchForNewDay` in main.js (midnight, or coming back to the app). The reset itself never calls `save()`: that would make a stale device look newest and beat real edits from another device. An unfinished one just stays unfinished. "Clear completed" keeps recurring ones.
 - **Moving a category between tabs:** the category ⋯ menu has "Move category to This Week" (or "to Today"). The category and all its to-dos move. If the other tab already has the same card's category, or a category with the same name, the to-dos join that one instead (`moveBoxToOtherTab` in todos.js).
 - **Bucket header badges:** the first non-Done bucket is "to do" (yellow square, ✎), other non-Done buckets are "doing" (blue square, ▶), Done buckets are green (✓). A bucket with its own color keeps it for the square. Decided in `renderBoard` (board.js), colors are `--stage-*` in style.css.
 - **Done buckets:** cards there are "finished": no due warnings, not counted in "cards in progress", linked categories grey out. Starter buckets: To Do, Doing, Done (Done flagged).

@@ -17,6 +17,8 @@
             Anything starting with "p_" is a photo you added.
      start  how many units from the left it begins (0 to 11)
      span   how many units wide it is. Units nobody uses are empty space.
+     h      how tall it is in px, if you set that by dragging a corner. Without
+            it a module is as tall as its content (or its row, if that's taller).
      photo  only on photos: which file, how it's cropped, and its border
             (photos.js draws it).
 
@@ -37,11 +39,14 @@ export const SIZES = [
   { span: 12, name: "Full", label: "the full row" }
 ];
 export const MIN_SPAN = SIZES[0].span;
+export const MAX_H = 1600;
+export function minHeight(m) { return m.photo ? 100 : 220; }   // px: shorter than this and you couldn't use it
+// Photos added before heights could be dragged had one of these names instead (sw v22).
+const OLD_HEIGHTS = { short: 160, medium: 280, tall: 440 };
 export const BUILTIN = { todos: "To-Dos", notes: "Reminders", timeline: "Today’s Timeline" };
 
 // Every choice the photo editor offers. The first of each is the starting one.
 export const FITS = [["cover", "Fill the box"], ["contain", "Show whole photo"]];
-export const HEIGHTS = [["row", "Match the row"], ["short", "Short"], ["medium", "Medium"], ["tall", "Tall"]];
 export const STYLES = [["normal", "Normal"], ["scallop", "Scalloped"], ["pixel", "Pixel corners"], ["stitch", "Stitched"], ["double", "Double line"], ["none", "No border"]];
 export const PATTERNS = [["solid", "Solid"], ["floral", "Floral"], ["stripes", "Stripes"], ["dots", "Dots"], ["checks", "Checks"], ["hearts", "Hearts"], ["stars", "Stars"]];
 // Colors saved by NAME instead of as #rrggbb, so they change along with your theme.
@@ -70,7 +75,6 @@ export function normPhoto(p) {
     file: { id: f.id.slice(0, 60), name: typeof f.name === "string" ? f.name.slice(0, 255) : "photo",
       size: num(f.size, 0, 1e9, 0), type: typeof f.type === "string" ? f.type.slice(0, 100) : "image/jpeg", date: num(f.date, 0, 1e15, 0) },
     fit: pick(p.fit, FITS),
-    height: pick(p.height, HEIGHTS),
     x: num(p.x, 0, 100, 50), y: num(p.y, 0, 100, 50),     // which part of the photo shows when it's cropped, in %
     border: {
       style: pick(b.style, STYLES),
@@ -99,6 +103,8 @@ export function normHome(h) {
         out.photo = photo;
         photos++;
       }
+      const h = num(m.h, minHeight(out), MAX_H, null) || (out.photo && OLD_HEIGHTS[m.photo.height]);
+      if (h) { out.h = h; }
       seen[m.id] = true;
       row.push(out);
     });
@@ -113,8 +119,9 @@ const used = (row) => row.reduce((n, m) => n + m.span, 0);
 
 // Makes a row valid: left to right, no overlaps, nothing past the right edge. Modules stay where they
 // are when they can. If the row is too full, everyone gets an equal share.
-function tidyRow(row) {
-  row.sort((a, b) => a.start - b.start);
+// keepOrder: go by the order in the list, even if a module now starts further left than the one before it.
+function tidyRow(row, keepOrder) {
+  if (!keepOrder) { row.sort((a, b) => a.start - b.start); }
   if (used(row) > COLS) { row.forEach((m) => { m.span = COLS / row.length; }); }   // 12/2=6, 12/3=4, 12/4=3
   let x = 0;
   row.forEach((m) => { m.start = Math.max(m.start, x); x = m.start + m.span; });      // push right past the one before
@@ -224,11 +231,14 @@ export function canStep(home, id, dir) {
   return !!f && (f.row.length > 1 || !!home.rows[f.r + dir]);
 }
 
-// A new width. If it no longer fits next to its neighbors, the ones that don't fit move to a new row below.
-export function resizeModule(home, id, span) {
+// A new size. `start` changes when you drag the left corner. h = height in px, null = as tall as the content.
+// If it no longer fits next to its neighbors, the ones that don't fit move to a new row below.
+export function resizeModule(home, id, { span, start, h }) {
   const f = findModule(home, id);
   if (!f || !isSpan(span)) { return; }
   f.m.span = span;
+  f.m.start = Math.max(0, Math.min(COLS - span, start));
+  if (h) { f.m.h = Math.max(minHeight(f.m), Math.min(MAX_H, Math.round(h))); } else { delete f.m.h; }
   const moved = [];
   while (used(f.row) > COLS) {
     // The last neighbor goes first; the resized one always stays.
@@ -236,7 +246,7 @@ export function resizeModule(home, id, span) {
     f.row.splice(f.row.indexOf(out), 1);
     moved.unshift(out);
   }
-  tidyRow(f.row);
+  tidyRow(f.row, true);
   if (moved.length) {
     let x = 0;
     moved.forEach((m) => { m.start = x; x += m.span; });

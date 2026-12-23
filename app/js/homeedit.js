@@ -7,14 +7,15 @@
    the CSS ignores those and stacks everything in the same order.
 
    CUSTOMIZE MODE
-   - Modules shrink to a short preview, so the whole page fits while you drag.
    - Drag by the ⠿ handle (with a mouse, anywhere on the module):
        between two rows      → its own new row
        onto an empty space   → sits there (and shrinks if it has to)
        the side of a module  → next to it, sharing the row
        the middle of one     → the two trade places
-   - Size buttons, ↑ ↓ (also the way to do it by keyboard), and "+ Add photo"
-     in every empty space.
+   - Drag a bottom corner to resize. Sideways it snaps to the widths in
+     layout.js; up and down it snaps to the content, its neighbors, or 20 px steps.
+   - By keyboard: ↑ ↓ buttons to move, arrow keys on the right corner to resize.
+   - "+ Add photo" in every empty space.
    - Every change saves right away. Undo steps back through this session.
 
    The rules for what fits where are in layout.js; this file only works out
@@ -22,7 +23,7 @@
    ===================================================================== */
 import { $, el, icon, uid, popButton, toast } from "./utils.js";
 import { state, save } from "./store.js";
-import { SIZES, COLS, BUILTIN, MAX_PHOTOS, defaultHome, normPhoto, allModules, photoFiles, findModule, gapsIn, snapInGap,
+import { SIZES, COLS, MAX_H, minHeight, BUILTIN, MAX_PHOTOS, defaultHome, normPhoto, allModules, photoFiles, findModule, gapsIn, snapInGap,
   canJoin, canStep, moveToNewRow, moveToGap, moveBeside, swapModules, stepModule, resizeModule, removeModule, addPhoto } from "./layout.js";
 import { storePhoto, drawPhoto, forgetPhotos, openPhotoEditor, photoEditorOpen, wirePhotoEditor } from "./photos.js";
 
@@ -54,7 +55,9 @@ export function renderHomeLayout() {
     row.forEach((m) => {
       const n = modEl(m.id) || newPhotoEl(m.id);
       place(n, r, m.start, m.span);
-      if (m.photo) { drawPhoto(n, m.photo); n.dataset.height = m.photo.height; }
+      n.classList.toggle("has-height", !!m.h);
+      n.style.height = m.h ? m.h + "px" : "";
+      if (m.photo) { drawPhoto(n, m.photo); }
       // Page order = reading order (for phones and the Tab key). Only move an element when it's in the
       // wrong place: moving one resets its scrolling (the timeline) and loses the keyboard focus.
       const next = before ? before.nextElementSibling : host.firstElementChild;
@@ -144,17 +147,18 @@ function drawTools(n, m) {
     bar.append(b);
   });
 
-  const sizes = el("div", "mp-mod-sizes");
-  sizes.setAttribute("role", "group");
-  sizes.setAttribute("aria-label", "Width of " + nameOf(m));
-  SIZES.forEach((s) => {
-    const b = key(popButton(s.name, "mp-mod-btn", () => change(() => resizeModule(home, m.id, s.span))), "s" + s.span);
-    b.setAttribute("aria-label", nameOf(m) + ": " + s.label);
-    b.title = "Fill " + s.label;
-    b.setAttribute("aria-pressed", s.span === m.span ? "true" : "false");
-    sizes.append(b);
+  tools.append(bar);
+  ["left", "right"].forEach((side) => {
+    const c = key(popButton("", "mp-corner is-" + side, () => {}), side);
+    c.title = "Drag to resize. Double-click to fit the content.";
+    c.setAttribute("aria-label", "Resize " + nameOf(m) + ": " + sizeOf(m.span).label + (m.h ? ", " + m.h + " pixels tall" : "") +
+      ". Arrow keys change the size, Enter fits the height to the content.");
+    if (side === "left") { c.tabIndex = -1; }   // one corner is enough for the keyboard
+    c.addEventListener("pointerdown", (e) => { if (e.button === 0) { startResize(e, m.id, side); } });
+    c.addEventListener("dblclick", () => fitHeight(m.id));
+    c.addEventListener("keydown", (e) => cornerKey(e, m.id));
+    tools.append(c);
   });
-  tools.append(bar, sizes);
   tools.addEventListener("pointerdown", (e) => {
     const onGrip = !!e.target.closest(".mp-mod-grip");
     // A finger anywhere else on the module should scroll the page, so touch only drags from the handle.
@@ -173,6 +177,7 @@ function change(fn) {
   if (undo.length > 50) { undo.shift(); }
   save();
   renderHomeLayout();
+  afterLayout();
 }
 
 function undoLast() {
@@ -180,6 +185,7 @@ function undoLast() {
   state.data.home = JSON.parse(undo.pop());
   save();
   renderHomeLayout();
+  afterLayout();
 }
 
 // Back to the original arrangement. Your photos are kept, two to a row, under everything else.
@@ -224,7 +230,7 @@ function editPhoto(id) {
   const f = findModule(state.data.home, id);
   if (!f) { return; }
   openPhotoEditor(f.m.photo, {
-    width: modEl(id).clientWidth,
+    shape: modEl(id).clientWidth / modEl(id).clientHeight,
     onSave: (photo) => change(() => { const now = findModule(state.data.home, id); if (now) { now.m.photo = photo; } }),
     // The file itself stays on the device until the next start (main.js sweeps unused files), so Undo works.
     onRemove: () => change(() => removeModule(state.data.home, id))
@@ -233,28 +239,47 @@ function editPhoto(id) {
 
 /* ------------------------------------------------------------ dragging
    Pointer events work the same for mouse, finger and pen. We measure every module once at the
-   start (in page coordinates, so scrolling doesn't matter) because nothing else moves until you let go. */
-function startDrag(e, id) {
-  if (drag) { return; }
-  e.preventDefault();
-  const n = modEl(id);
-  const box = (x) => { const r = x.getBoundingClientRect(); return { left: r.left + scrollX, right: r.right + scrollX, top: r.top + scrollY, bottom: r.bottom + scrollY }; };
-  const rows = state.data.home.rows.map((row) => {
-    const mods = row.map((m) => ({ m, box: box(modEl(m.id)) }));
-    return { mods, top: Math.min(...mods.map((x) => x.box.top)), bottom: Math.max(...mods.map((x) => x.box.bottom)) };
-  });
-  const slots = [...grid().querySelectorAll(".mp-slot[data-row]")].map((s) => ({ r: +s.dataset.row, start: +s.dataset.start, box: box(s) }));
-  drag = { id, n, rows, slots, grid: box(grid()), pointer: e.pointerId, x0: e.pageX, y0: e.pageY, cx: e.clientX, cy: e.clientY, target: null, marker: el("div", "mp-drop"), raf: 0 };
-  if (stacked()) { drag.slots.forEach((s) => { drag.rows[s.r].bottom = Math.max(drag.rows[s.r].bottom, s.box.bottom); }); }
-  drag.marker.hidden = true;
-  grid().append(drag.marker);
-  n.classList.add("is-dragging");
+   start (in page coordinates, so scrolling doesn't matter) because nothing else moves until you let go.
+   Moving and resizing share the same start/stop code. Each gives beginDrag three functions:
+     follow(x, y)  the pointer is now here     clean()  put everything back as it was
+     drop()        the change to make when you let go (or null for none) */
+function beginDrag(e, parts) {
+  drag = Object.assign({ pointer: e.pointerId, x0: e.pageX, y0: e.pageY, cx: e.clientX, cy: e.clientY, cy0: e.clientY, moved: false }, parts);
   document.body.classList.add("mp-is-dragging");
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
   window.addEventListener("pointercancel", onCancel);
   window.addEventListener("keydown", onDragKey, true);
   drag.raf = requestAnimationFrame(tick);
+}
+
+const pageBox = (x) => { const r = x.getBoundingClientRect(); return { left: r.left + scrollX, right: r.right + scrollX, top: r.top + scrollY, bottom: r.bottom + scrollY }; };
+
+function startDrag(e, id) {
+  if (drag) { return; }
+  e.preventDefault();
+  const n = modEl(id);
+  const box = pageBox;
+  const rows = state.data.home.rows.map((row) => {
+    const mods = row.map((m) => ({ m, box: box(modEl(m.id)) }));
+    return { mods, top: Math.min(...mods.map((x) => x.box.top)), bottom: Math.max(...mods.map((x) => x.box.bottom)) };
+  });
+  const slots = [...grid().querySelectorAll(".mp-slot[data-row]")].map((s) => ({ r: +s.dataset.row, start: +s.dataset.start, box: box(s) }));
+  if (stacked()) { slots.forEach((s) => { rows[s.r].bottom = Math.max(rows[s.r].bottom, s.box.bottom); }); }
+  const marker = el("div", "mp-drop"), g = box(grid());
+  marker.hidden = true;
+  grid().append(marker);
+  n.classList.add("is-dragging");
+  beginDrag(e, {
+    id, n, rows, slots, marker, grid: g, target: null,
+    follow(x, y) {
+      n.style.transform = "translate(" + (x - drag.x0) + "px," + (y - drag.y0) + "px)";
+      drag.target = drag.moved ? findTarget(x, y) : null;
+      showMarker(drag.target);
+    },
+    clean() { marker.remove(); n.classList.remove("is-dragging"); n.style.transform = ""; },
+    drop() { return this.target && this.target.go; }
+  });
 }
 
 function onMove(e) { if (e.pointerId === drag.pointer) { drag.cx = e.clientX; drag.cy = e.clientY; } }
@@ -265,20 +290,20 @@ function onDragKey(e) { if (e.key === "Escape") { e.preventDefault(); e.stopProp
 // Once per screen refresh: scroll when you're near the top/bottom edge, then follow the pointer.
 function tick() {
   if (!drag) { return; }
-  const edge = 80, top = edge - drag.cy, low = drag.cy - (window.innerHeight - edge - 50);   // 50: the button bar at the bottom
-  if (top > 0) { window.scrollBy(0, -Math.min(16, top / 4)); }
-  else if (low > 0) { window.scrollBy(0, Math.min(16, low / 4)); }
+  const edge = 60, bar = $("mp-tabbar").offsetHeight;   // the phone's tab bar covers the bottom of the screen (0 on a computer)
+  const top = edge - drag.cy, low = drag.cy - (window.innerHeight - bar - edge);
+  // Only when you moved TOWARD that edge: grabbing something that's already near it shouldn't start scrolling.
+  if (top > 0 && drag.cy < drag.cy0 - 8) { window.scrollBy(0, -Math.min(16, top / 4)); }
+  else if (low > 0 && drag.cy > drag.cy0 + 8) { window.scrollBy(0, Math.min(16, low / 4)); }
   follow();
   drag.raf = requestAnimationFrame(tick);
 }
 
 function follow() {
   const x = drag.cx + scrollX, y = drag.cy + scrollY;
-  drag.n.style.transform = "translate(" + (x - drag.x0) + "px," + (y - drag.y0) + "px)";
   // A tiny wobble (like a plain click) isn't a move.
   drag.moved = drag.moved || Math.hypot(x - drag.x0, y - drag.y0) > 6;
-  drag.target = drag.moved ? findTarget(x, y) : null;
-  showMarker(drag.target);
+  drag.follow(x, y);
 }
 
 // Works out what letting go at (x, y) would do. Gives back null for "nothing", else
@@ -350,11 +375,108 @@ function endDrag(drop) {
   window.removeEventListener("pointerup", onUp);
   window.removeEventListener("pointercancel", onCancel);
   window.removeEventListener("keydown", onDragKey, true);
-  d.marker.remove();
-  d.n.classList.remove("is-dragging");
-  d.n.style.transform = "";
+  d.clean();
   document.body.classList.remove("mp-is-dragging");
-  if (drop && d.target) { change(d.target.go); }
+  const go = drop && d.moved ? d.drop() : null;
+  if (go) { change(go); }
+}
+
+/* ------------------------------------------------------------ resizing by a corner */
+const sizeOf = (span) => SIZES.find((s) => s.span === span);
+const STEP = 20;     // px: heights move in steps this big…
+const STICKY = 14;   // …except this close to a "good" height, which it jumps to
+
+// How tall a module's content wants to be, ignoring a height you set and how tall its row is.
+// (A photo has no size of its own, so it answers 0.)
+function contentHeight(m) {
+  if (m.photo) { return 0; }
+  const n = modEl(m.id), list = n.querySelector(".mp-tl-scroll"), was = list ? list.scrollTop : 0;
+  n.classList.remove("has-height");
+  n.style.height = "";
+  n.style.alignSelf = "start";
+  const h = n.offsetHeight;
+  n.style.alignSelf = "";
+  n.classList.toggle("has-height", !!m.h);
+  n.style.height = m.h ? m.h + "px" : "";
+  if (list) { list.scrollTop = was; }
+  return h;
+}
+
+function startResize(e, id, side) {
+  if (drag) { return; }
+  e.preventDefault();
+  e.stopPropagation();
+  const home = state.data.home, { m, row } = findModule(home, id), n = modEl(id), g = pageBox(grid()), narrow = stacked();
+  const space = parseFloat(getComputedStyle(grid()).columnGap) || 0, unit = (g.right - g.left + space) / COLS;
+  const px = (span) => span * unit - space;   // a width in units → px
+  const w0 = n.offsetWidth, h0 = n.offsetHeight, end = m.start + m.span;
+
+  // Which widths fit between this side and the edge of the page. On phones everything is full width.
+  const widths = narrow ? [sizeOf(m.span)] : SIZES.filter((s) => (side === "right" ? m.start + s.span <= COLS : end - s.span >= 0));
+  // Heights worth jumping to: the neighbors' heights, and this module's own content.
+  const near = narrow ? [] : row.filter((o) => o !== m).map((o) => o.h || contentHeight(o)).filter(Boolean);
+  const own = contentHeight(m), natural = Math.max(own, ...near) || 240;   // natural = how tall it is with no set height
+  const goodHeights = near.concat(own || []).filter((h) => h !== natural);
+
+  const tag = el("div", "mp-size-tag");
+  n.append(tag);
+  n.classList.add("is-resizing");
+  // Keep the page from getting shorter while you drag. If it did, the browser would scroll up by itself,
+  // the pointer would then be higher on the page, and the module would keep shrinking on its own.
+  grid().style.minHeight = grid().offsetHeight + "px";
+  const next = { span: m.span, start: m.start, h: m.h || null };
+  beginDrag(e, {
+    follow(x, y) {
+      if (!this.moved) { return; }
+      const dx = side === "right" ? x - this.x0 : this.x0 - x, dy = y - this.y0;
+      next.span = widths.reduce((a, b) => (Math.abs(px(b.span) - w0 - dx) < Math.abs(px(a.span) - w0 - dx) ? b : a)).span;
+      next.start = side === "right" ? m.start : end - next.span;
+      // A mostly sideways drag shouldn't change the height by accident.
+      if (Math.abs(dy) < STEP / 2) { next.h = m.h || null; }
+      else if (Math.abs(h0 + dy - natural) <= STICKY) { next.h = null; }
+      else {
+        const good = goodHeights.find((h) => Math.abs(h0 + dy - h) <= STICKY);
+        next.h = Math.max(minHeight(m), Math.min(MAX_H, good || Math.round((h0 + dy) / STEP) * STEP));
+      }
+      // Show it at its new size right away. The rows below move along; neighbors wait until you let go.
+      if (!narrow) {
+        n.style.width = px(next.span) + "px";
+        n.style.marginLeft = (next.start - m.start) * unit + "px";
+      }
+      n.classList.add("has-height");
+      n.style.height = (next.h || natural) + "px";
+      tag.textContent = (narrow ? "" : sizeOf(next.span).name + (next.span < COLS ? " row" : " row width") + " · ") +
+        (next.h ? next.h + " px tall" : m.photo ? "matches its row" : own < natural ? "matches its row" : "fits its content");
+    },
+    clean() {
+      tag.remove();
+      grid().style.minHeight = "";
+      n.classList.remove("is-resizing");
+      n.style.width = n.style.marginLeft = "";
+      n.classList.toggle("has-height", !!m.h);
+      n.style.height = m.h ? m.h + "px" : "";
+    },
+    drop() { return () => resizeModule(state.data.home, id, next); }
+  });
+}
+
+// Double-click a corner (or Enter on it): back to being as tall as the content.
+function fitHeight(id) {
+  const { m } = findModule(state.data.home, id);
+  change(() => resizeModule(state.data.home, id, { span: m.span, start: m.start, h: null }));
+}
+
+function cornerKey(e, id) {
+  const { m } = findModule(state.data.home, id), i = SIZES.indexOf(sizeOf(m.span));
+  const to = { span: m.span, start: m.start, h: m.h || null };
+  if (e.key === "ArrowRight" && SIZES[i + 1]) { to.span = SIZES[i + 1].span; }
+  else if (e.key === "ArrowLeft" && SIZES[i - 1]) { to.span = SIZES[i - 1].span; }
+  else if (e.key === "ArrowDown") { to.h = modEl(id).offsetHeight + STEP; }
+  else if (e.key === "ArrowUp") { to.h = modEl(id).offsetHeight - STEP; }
+  else if (e.key === "Enter") { to.h = null; }
+  else { return; }
+  e.preventDefault();
+  change(() => resizeModule(state.data.home, id, to));
 }
 
 /* ------------------------------------------------------------ wiring */

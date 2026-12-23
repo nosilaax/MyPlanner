@@ -49,7 +49,8 @@ function changed() {
 function noteBox() {
   const b = $("mp-notes");
   const cs = getComputedStyle(b);
-  return { b, W: b.clientWidth, H: b.clientHeight, pad: 12, gap: 14,
+  // When Home's module has a set height, the board scrolls, so its full height is scrollHeight.
+  return { b, W: b.clientWidth, H: b.closest(".has-height") ? b.scrollHeight : b.clientHeight, pad: 12, gap: 14,
     w: parseFloat(cs.getPropertyValue("--note-w")) || 188, h: parseFloat(cs.getPropertyValue("--note-h")) || 164 };
 }
 const xPx = (r, m) => Math.round(clamp(r.x || 0, 0, 1) * Math.max(0, m.W - m.w));

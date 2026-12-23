@@ -15,7 +15,7 @@
 import { app, $, el, uid, popButton, clamp, toast, SWATCHES } from "./utils.js";
 import { putFile, getFile } from "./files.js";
 import { trapFocus } from "./editor.js";
-import { normPhoto, FITS, HEIGHTS, STYLES, PATTERNS, THEME_COLORS, THICK_MIN, THICK_MAX } from "./layout.js";
+import { normPhoto, FITS, STYLES, PATTERNS, THEME_COLORS, THICK_MIN, THICK_MAX } from "./layout.js";
 
 /* ------------------------------------------------------------ storing a picture */
 const MAX_SIDE = 1600;                       // px: plenty for a full-width photo
@@ -131,12 +131,11 @@ export function drawPhoto(host, photo) {
 
 /* ------------------------------------------------------------ the "Edit photo" pop-up
    You edit a copy (draft). Nothing changes on the page until Save. */
-const PREVIEW_H = { row: 320, short: 160, medium: 280, tall: 440 };   // about how tall each choice is on the page
 let draft = null, opts = null, returnFocus = null;
 
 export function photoEditorOpen() { return !$("mp-photo-modal").hidden; }
 
-// options: { width (px on the page), onSave(photo), onRemove() }
+// options: { shape (width / height on the page), onSave(photo), onRemove() }
 export function openPhotoEditor(photo, options) {
   draft = normPhoto(JSON.parse(JSON.stringify(photo)));
   opts = options;
@@ -159,7 +158,7 @@ function close() {
 
 function drawPreview() {
   const host = $("mp-photo-preview");
-  host.style.aspectRatio = String(clamp(opts.width / PREVIEW_H[draft.height], .55, 2.6));
+  host.style.aspectRatio = String(clamp(opts.shape, .55, 2.6));
   host.classList.toggle("can-drag", draft.fit === "cover");
   $("mp-photo-tip").hidden = draft.fit !== "cover";
   drawPhoto(host, draft);
@@ -221,7 +220,6 @@ function drawFields(focusKey) {
   const host = $("mp-photo-fields"), b = draft.border;
   host.replaceChildren(
     choices("Photo", FITS, draft.fit, (v) => { draft.fit = v; }),
-    choices("Height", HEIGHTS, draft.height, (v) => { draft.height = v; }),
     choices("Border style", STYLES, b.style, (v) => { b.style = v; })
   );
   if (b.style !== "none") {

@@ -10,7 +10,10 @@
        If the card moves to a Done bucket or is deleted, the category
        greys out and can't take new to-dos (you can remove it).
 
-   You can: add, check off (confetti!), edit (double-click or ⋮⋮ › Edit),
+   A to-do can be RECURRING: tick "Recurring task" while editing it and pick
+   how often. It un-checks itself at 12 AM on those days (rules in repeat.js).
+
+   You can: add, check off (confetti!), edit (click its text or ⋮⋮ › Edit),
    add details, delete, drag to reorder/move (or ⋮⋮ › Move to on a phone),
    collapse/color/rename/reorder/delete categories, and clear completed.
 
@@ -19,16 +22,19 @@
    simple and reliable. To keep it pleasant, it remembers what you were
    typing and where your cursor was (matched by each element's data-key).
    ===================================================================== */
-import { app, $, el, uid, sel, clamp, popButton, colorRow, placeUnder, inkFor, strongFor, toast } from "./utils.js";
+import { app, $, el, uid, sel, clamp, popButton, colorRow, placeUnder, inkFor, strongFor, toast, dayKey, todayKey, fmtDay } from "./utils.js";
 import { state, save, MAX_BOXES } from "./store.js";
 import { renderStats, confetti } from "./home.js";
 import { findCard, isCardDone } from "./board.js";
 import { isDarkTheme } from "./themes.js";
 import { renameCategory, forgetCategory } from "./cats.js";
+import { FREQS, EVERY, DAY_LETTERS, DAY_NAMES, newRepeat, withStart, sameRepeat, nextReset, describeRepeat, ordinal, setDone, resetIfDue } from "./repeat.js";
 
 const BOX_TITLE_MAX = 120;
 let tdrag = null;     // what's being dragged right now: { kind: "item" | "box", id, list }
 let editing = null;   // id of the to-do being edited inline (or null)
+let draft = null;     // what's typed/picked in that edit form so far: { text, desc, on, repeat }
+let commitOpenEdit = null;   // saves the open edit form (wireTodos calls it when you click somewhere else)
 // The one shared pop-over for "new category", "category options" and "to-do options".
 let tpop = { mode: null, ctx: null, trigger: null, key: null, form: null, confirm: false };
 
@@ -321,7 +327,7 @@ function todoRow(t) {
   cb.setAttribute("aria-label", "Done: " + t.text);
   cb.addEventListener("change", () => {
     if (cb.checked) { confetti(cb); }
-    t.done = cb.checked;
+    setDone(t, cb.checked);
     changed("check:" + t.id);
   });
 
@@ -330,9 +336,14 @@ function todoRow(t) {
     main.appendChild(editForm(t));
   } else {
     const text = el("span", "mp-item-text", t.text);
-    text.title = "Double-click to edit";
-    text.addEventListener("dblclick", () => startEdit(t));
+    text.title = "Click to edit";
+    text.addEventListener("click", () => startEdit(t));
     main.appendChild(text);
+    if (t.repeat) {
+      // "↻ Mon, Wed, Fri", plus when it comes back if it's checked off.
+      const next = t.done ? nextReset(t.repeat) : null;
+      main.appendChild(el("span", "mp-repeat-tag", "↻ " + describeRepeat(t.repeat) + (next ? " · back " + dayLabel(next) : "")));
+    }
     if (t.desc) {
       // A small "▸ Details" toggle. _open is screen-only (the "_" means it isn't saved).
       const tog = el("button", "mp-desc-toggle");
@@ -372,24 +383,128 @@ function todoRow(t) {
   return li;
 }
 
-// Inline edit: title + details. Enter saves, Esc cancels, clicking away saves.
+// "tomorrow", or "Mon, Dec 28".
+function dayLabel(d) {
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  return dayKey(d) === dayKey(tomorrow) ? "tomorrow" : fmtDay(d, true);
+}
+
+// The "Recurring task" part of the edit form: a checkbox, and (when it's ticked) how often.
+// Every pick is kept in draft.repeat and only this part is redrawn, so what you typed stays put.
+// focusOn = the data-key of the button/list to put the keyboard focus back on.
+function drawRepeat(host, focusOn) {
+  host.textContent = "";
+  const r = draft.repeat;
+  const label = el("label", "mp-check-label");
+  const cb = el("input", "mp-check");
+  cb.type = "checkbox";
+  cb.checked = draft.on;
+  cb.setAttribute("data-key", "rep-on");
+  cb.addEventListener("change", () => { draft.on = cb.checked; drawRepeat(host, "rep-on"); });
+  label.appendChild(cb);
+  label.appendChild(el("span", null, "Recurring task"));
+  host.appendChild(label);
+
+  if (draft.on) {
+    // Changes one or more parts of the schedule, then redraws.
+    const pick = (part, key) => { Object.assign(r, part); drawRepeat(host, key); };
+
+    // 1) Daily / Weekly / Certain days / Monthly
+    const seg = el("div", "mp-seg mp-repeat-seg");
+    seg.setAttribute("role", "group");
+    seg.setAttribute("aria-label", "Frequency");
+    FREQS.forEach((o) => {
+      const b = popButton(o[1], "mp-seg-btn", () => {
+        // "Weekly" has one day, so keep just the first when coming from "Certain days".
+        // "Every" goes back to 1 because each kind has its own list of choices.
+        if (r.freq !== o[0]) { pick({ freq: o[0], every: 1, days: o[0] === "weekly" ? r.days.slice(0, 1) : r.days }, "rep-" + o[0]); }
+      });
+      b.setAttribute("data-key", "rep-" + o[0]);
+      b.setAttribute("aria-pressed", r.freq === o[0] ? "true" : "false");
+      seg.appendChild(b);
+    });
+    host.appendChild(seg);
+
+    // 2) Every / every other / every 3… and, for monthly, which date
+    const row = el("div", "mp-repeat-row");
+    row.appendChild(select("rep-every", "How often", EVERY[r.freq], r.every, (v) => pick({ every: v }, "rep-every")));
+    if (r.freq === "monthly") {
+      const on = el("span", "mp-repeat-on", "on the ");   // one piece, so a narrow phone doesn't split it
+      const dates = Array.from({ length: 31 }, (x, i) => [i + 1, ordinal(i + 1)]);
+      on.appendChild(select("rep-date", "Day of the month", dates, r.date, (v) => pick({ date: v }, "rep-date")));
+      row.appendChild(on);
+    }
+    host.appendChild(row);
+
+    // 3) The S M T W Th F Sa circles. Weekly = pick one. Certain days = pick as many as you like.
+    if (r.freq === "weekly" || r.freq === "days") {
+      const circles = el("div", "mp-days");
+      circles.setAttribute("role", "group");
+      circles.setAttribute("aria-label", r.freq === "weekly" ? "Resets on" : "Days");
+      DAY_LETTERS.forEach((letter, n) => {
+        const on = r.days.indexOf(n) >= 0;
+        const b = popButton(letter, "mp-day", () => {
+          let days = [n];
+          if (r.freq === "days") {
+            days = on ? r.days.filter((d) => d !== n) : r.days.concat(n).sort();
+            if (!days.length) { return; }   // it needs at least one day
+          }
+          pick({ days }, "rep-day" + n);
+        });
+        b.setAttribute("data-key", "rep-day" + n);
+        b.setAttribute("aria-label", DAY_NAMES[n]);
+        b.title = DAY_NAMES[n];
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+        circles.appendChild(b);
+      });
+      host.appendChild(circles);
+    }
+
+    // 4) Say in words when it'll reset next. An unchanged schedule keeps its old start day.
+    const real = sameRepeat(r, draft.was) ? draft.was : withStart(r);
+    host.appendChild(el("p", "mp-repeat-hint", "Un-checks itself at 12 AM. Next reset: " + dayLabel(nextReset(real)) + "."));
+  }
+  // The form just got taller or shorter: keep all of it (and the Save button) in view.
+  if (focusOn) { host.parentNode.scrollIntoView({ block: "nearest" }); }
+  const back = focusOn && host.querySelector(sel(focusOn));
+  if (back) { back.focus({ preventScroll: true }); }
+}
+
+// A small drop-down list. options = [[number, "words"], …]; onPick gets the number.
+function select(key, name, options, value, onPick) {
+  const s = el("select", "mp-input mp-input-sm");
+  s.setAttribute("data-key", key);
+  s.setAttribute("aria-label", name);
+  options.forEach((o) => { const opt = el("option", null, o[1]); opt.value = o[0]; s.appendChild(opt); });
+  s.value = value;
+  s.addEventListener("change", () => onPick(Number(s.value)));
+  return s;
+}
+
+// Inline edit: title, details, recurring. Enter saves, Esc cancels, clicking away saves.
 function editForm(t) {
   const f = el("form", "mp-edit");
   f.noValidate = true;
   const input = el("input", "mp-input mp-input-sm");
-  input.value = t.text;
+  input.value = draft.text;
+  input.addEventListener("input", () => { draft.text = input.value; });
   input.maxLength = 500;
   input.setAttribute("aria-label", "Edit to-do");
   input.setAttribute("data-key", "edit:" + t.id);
   f.appendChild(input);
   const desc = el("textarea", "mp-input mp-input-sm mp-box-desc");
-  desc.value = t.desc;
+  desc.value = draft.desc;
+  desc.addEventListener("input", () => { draft.desc = desc.value; });
   desc.rows = 2;
   desc.maxLength = 2000;
   desc.placeholder = "Details (optional)";
   desc.setAttribute("aria-label", "Edit details");
   desc.setAttribute("data-key", "editdesc:" + t.id);
   f.appendChild(desc);
+  const rep = el("div", "mp-repeat");
+  drawRepeat(rep);
+  f.appendChild(rep);
   const row = el("div", "mp-edit-actions");
   row.appendChild(el("span", null, "Enter saves · Esc cancels"));
   const btns = el("span", "mp-edit-btns");
@@ -400,18 +515,19 @@ function editForm(t) {
   row.appendChild(btns);
   f.appendChild(row);
   let finished = false;
-  const commit = () => { if (!finished) { finished = true; commitEdit(t, input.value, desc.value); } };
+  const commit = () => { if (!finished) { finished = true; commitEdit(t); } };
   f.addEventListener("submit", (e) => { e.preventDefault(); commit(); });
   f.addEventListener("keydown", (e) => {
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); finished = true; cancelEdit(t); }
     if (e.key === "Enter" && e.target === desc && (e.ctrlKey || e.metaKey)) { e.preventDefault(); commit(); }
   });
-  // Clicking somewhere else saves (setTimeout lets focus land first, so moving between the 2 boxes doesn't count).
-  f.addEventListener("focusout", () => {
-    setTimeout(() => {
-      if (!finished && editing === t.id && document.body.contains(f) && !f.contains(document.activeElement)) { commit(); }
-    }, 0);
+  // Leaving the form saves. Two ways to leave: tabbing out with the keyboard (relatedTarget = where the
+  // focus went), or clicking elsewhere (wireTodos). We can't use focus alone for clicks, because Safari
+  // doesn't move focus to a clicked button, so picking a day circle would look like leaving.
+  f.addEventListener("focusout", (e) => {
+    if (e.relatedTarget && !f.contains(e.relatedTarget)) { setTimeout(() => { if (document.body.contains(f)) { commit(); } }, 0); }
   });
+  commitOpenEdit = (target) => { if (document.body.contains(f) && !f.contains(target)) { setTimeout(commit, 0); } };
   return f;
 }
 
@@ -426,20 +542,33 @@ function changed(focusKey) {
 
 function startEdit(t) {
   editing = t.id;
+  // Copies, so Cancel leaves the to-do untouched. `was` = the schedule it has now.
+  draft = { text: t.text, desc: t.desc || "", on: !!t.repeat, was: t.repeat,
+    repeat: t.repeat ? Object.assign({}, t.repeat, { days: t.repeat.days.slice() }) : newRepeat() };
   renderTodos("edit:" + t.id);
   const f = $("mp-todo-body").querySelector(sel("edit:" + t.id));
   if (f) { f.select(); }
 }
 
-function cancelEdit(t) { editing = null; renderTodos("check:" + t.id); }
+function endEdit() { editing = null; draft = null; commitOpenEdit = null; }
 
-function commitEdit(t, text, desc) {
-  text = text.trim();
-  desc = (desc || "").trim();
-  editing = null;
-  if (!text || (text === t.text && desc === t.desc)) { renderTodos("check:" + t.id); return; }
+function cancelEdit(t) { endEdit(); renderTodos("check:" + t.id); }
+
+function commitEdit(t) {
+  if (!draft) { return; }
+  const text = draft.text.trim() || t.text;   // an emptied title keeps the old one
+  const desc = draft.desc.trim();
+  let repeat = draft.on ? draft.repeat : null;
+  const newSchedule = !sameRepeat(repeat, t.repeat);
+  endEdit();
+  if (text === t.text && desc === (t.desc || "") && !newSchedule) { renderTodos("check:" + t.id); return; }
   t.text = text;
   t.desc = desc;
+  if (newSchedule) {
+    t.repeat = repeat ? withStart(repeat) : null;
+    // Already checked off? Count it as done today, so it resets on the next reset day.
+    if (t.done) { t.doneOn = todayKey(); }
+  }
   changed("check:" + t.id);
 }
 
@@ -798,7 +927,7 @@ function renderItemPop(p, t) {
 /* ------------------------------------------------------------ wiring (runs once at start-up) */
 export function setList(list) {
   state.list = list;
-  editing = null;
+  endEdit();
   closeTodoPop(false);
   app.querySelectorAll(".mp-tab[data-list]").forEach((o) => {
     const on = o.getAttribute("data-list") === list;
@@ -823,15 +952,21 @@ export function wireTodos() {
   });
   $("mp-todo-clear").addEventListener("click", () => {
     const arr = state.data.todos[state.list];
-    const keep = arr.filter((t) => !t.done);
-    if (keep.length === arr.length) { return; }
+    // Recurring to-dos stay (deleting them would stop them coming back). Use × to delete one for good.
+    const keep = arr.filter((t) => !t.done || t.repeat);
+    if (keep.length === arr.length) {
+      if (arr.some((t) => t.done)) { toast("Recurring to-dos stay on the list and reset by themselves. Use × to delete one."); }
+      return;
+    }
     state.data.todos[state.list] = keep;
-    if (editing && !todoById(state.list, editing)) { editing = null; }
+    if (editing && !todoById(state.list, editing)) { endEdit(); }
     changed();
   });
   $("mp-box-new").addEventListener("click", () => openTodoPop("add", null, $("mp-box-new")));
   wireDropZone($("mp-todo-list"), "");
   wireBoxReorder();
+  // Clicking anywhere outside an open edit form saves it.
+  document.addEventListener("pointerdown", (e) => { if (commitOpenEdit) { commitOpenEdit(e.target); } });
   // Clicking outside the pop-over closes it; so does Escape.
   document.addEventListener("pointerdown", (e) => {
     const p = $("mp-todo-pop");
@@ -846,10 +981,19 @@ export function wireTodos() {
 export function toggleTodoById(id, done) {
   ["daily", "weekly"].forEach((l) => {
     const t = todoById(l, id);
-    if (t) { t.done = done; }
+    if (t) { setDone(t, done); }
   });
   changed();
 }
+
+// main.js calls this just after midnight (and when you come back to the app on a new day).
+// Un-checks the recurring to-dos whose reset day has come. It doesn't save, on purpose: see normTodos in store.js.
+export function resetRecurring() {
+  ["daily", "weekly"].forEach((l) => state.data.todos[l].forEach(resetIfDue));
+}
+
+// True while a to-do is being edited. sync.js waits, so a change from another device can't close the form.
+export function todoBusy() { return editing !== null; }
 
 // Used when a card is deleted (nothing to do: its categories grey out) or renamed (titles follow).
 export function afterCardsChanged() {

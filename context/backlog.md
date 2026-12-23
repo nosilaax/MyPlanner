@@ -29,7 +29,7 @@ Part of the MyPlanner context. Ideas, not promises. Ali decides what's next.
 - Smarter sync merge (per item, so offline edits on both devices both survive). (Live updates via Realtime were added 2026-12-15.)
 - Real phone notifications for reminders (needs a push service, or a native wrapper).
 - More than one board (e.g. Home, Business ideas, Event planning).
-- Dates on to-dos so they show on the calendar; repeating to-dos/reminders.
+- Dates on to-dos so they show on the calendar; repeating reminders. (Recurring to-dos built 2026-12-23.)
 - Week view on the calendar; drag cards onto a day.
 - Card colors/labels separate from bucket colors.
 - Touch drag-and-drop for cards and to-dos (today: ◀ ▶ buttons and ⋮⋮ › Move to).

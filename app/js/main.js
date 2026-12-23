@@ -12,14 +12,14 @@
      5. put up the login screen (login.js) — nobody gets in without signing in
      6. start cloud sync + sign-in (sync.js), which tells the login screen when you're in
    ===================================================================== */
-import { app, $, toast } from "./utils.js";
+import { app, $, toast, todayKey } from "./utils.js";
 import { state, load, save, flush, hasPendingSave, askPersistentStorage, LS_DATA, LS_THEME, normalize } from "./store.js";
 import { sweepOrphans } from "./files.js";
 import { applyTheme, wireThemeMenu, sprinkleStars, DEFAULT_THEME } from "./themes.js";
 import { initLogin } from "./login.js";
 import { wireEvents, renderTimeline, closeEvent } from "./events.js";
 import { greet, renderSubline, renderStats } from "./home.js";
-import { renderTodos, wireTodos, syncBoxTitles } from "./todos.js";
+import { renderTodos, wireTodos, syncBoxTitles, resetRecurring } from "./todos.js";
 import { renderNotes, layoutNotes, wireReminders, primeReminderAlerts } from "./notes.js";
 import { renderBoard, wireBoard } from "./board.js";
 import { wireEditor, closeEditor } from "./editor.js";
@@ -129,6 +129,33 @@ function boot() {
 
   // The greeting ("Good morning") and due-date highlights change over the day.
   setInterval(() => { renderSubline(); renderStats(); if (state.view === "board") { renderBoard(); } }, 5 * 60 * 1000);
+
+  watchForNewDay();
+}
+
+/* ------------------------------------------------------------ midnight */
+// At 12 AM: un-check the recurring to-dos that are due and redraw for the new date.
+// Phones and laptops pause timers while asleep, so we also check whenever you come back to the app.
+function watchForNewDay() {
+  let day = todayKey(), timer = null;
+  const check = () => {
+    if (todayKey() !== day) {
+      day = todayKey();
+      resetRecurring();
+      renderSubline();
+      renderStats();
+      if (state.view === "home") { renderTodos(); renderNotes(); renderTimeline(); }
+      if (state.view === "board") { renderBoard(); }
+      if (state.view === "calendar") { renderCalendar(); }
+    }
+    // Wake up again one second after the next midnight.
+    const now = new Date();
+    clearTimeout(timer);
+    timer = setTimeout(check, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1) - now);
+  };
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { check(); } });
+  window.addEventListener("focus", check);
+  check();
 }
 
 /* ------------------------------------------------------------ once you're signed in */

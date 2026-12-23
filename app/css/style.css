@@ -310,7 +310,7 @@ body { background: #fff; }
 
 /* ------------------------------------------------------------- grid */
 .mp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-bottom: 22px; }
-.mp-grid .mp-card { margin-bottom: 0; }
+.mp-grid .mp-card { margin-bottom: 0; min-width: 0; }   /* min-width 0: long rows shrink to fit instead of pushing the card off a phone screen */
 
 /* tabs */
 .mp-tabs { display: inline-flex; background: var(--surface-2); border-radius: 999px; padding: 3px; border: 2px solid var(--border); }
@@ -433,6 +433,35 @@ body { background: #fff; }
   color: var(--muted); white-space: pre-wrap; word-break: break-word; }
 .mp-edit { align-self: stretch; display: flex; flex-direction: column; gap: 6px; }
 .mp-edit .mp-input { flex: none; }
+/* recurring to-dos: the label on a row, and the picker in the edit form */
+.mp-repeat-tag { font-size: 11.5px; color: var(--muted); padding: 0 3px; }
+.mp-repeat { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 2px 0; }
+.mp-repeat .mp-check-label { font-weight: 600; }
+.mp-repeat .mp-repeat-seg { align-self: stretch; max-width: 380px; }
+.mp-repeat .mp-repeat-seg button { padding: 6px 4px; min-width: 0; text-align: center; }
+.mp-repeat-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.mp-repeat-row select { cursor: pointer; padding-left: 8px; padding-right: 4px; }
+.mp-repeat-on { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.mp-days { display: flex; flex-wrap: wrap; gap: 6px; }
+.mp-day { width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 2px solid var(--border); background: var(--surface); color: var(--muted);
+  font: inherit; font-size: 12px; font-weight: 700; line-height: 1; cursor: pointer; }
+.mp-day:hover { border-color: var(--accent); }
+.mp-day[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.mp-day:focus-visible { outline: 3px solid var(--accent-3); outline-offset: 2px; }
+.mp-edit { scroll-margin-bottom: 90px; }   /* leaves room for the phone's bottom tab bar when it scrolls into view */
+@media (max-width: 640px) {
+  /* Phones: the × steps aside while you edit, so the picker gets the full width. */
+  .mp-item:has(.mp-edit) .mp-x { display: none; }
+  .mp-repeat .mp-repeat-seg button { padding: 6px 1px; font-size: 11.5px; }
+  .mp-days { gap: 4px; }
+}
+@media (max-width: 380px) {
+  /* Small phones: the 4 choices go 2 by 2, and the circles shrink a little so all 7 fit on one line. */
+  .mp-repeat .mp-repeat-seg { display: grid; grid-template-columns: 1fr 1fr; }
+  .mp-days { gap: 3px; }
+  .mp-day { width: 29px; height: 29px; }
+}
+.mp-repeat-hint { margin: 0; font-size: 11.5px; color: var(--muted); line-height: 1.4; }
 .mp-edit-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--muted); }
 .mp-edit-btns { display: flex; align-items: center; gap: 10px; }
 .mp-item.is-saving { opacity: .65; }

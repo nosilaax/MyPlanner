@@ -309,8 +309,10 @@ body { background: #fff; }
 .mp-board-error { padding: 18px; border-radius: 12px; background: var(--surface-2); color: var(--text); border: 2px dashed var(--border); grid-column: 1 / -1; }
 
 /* ------------------------------------------------------------- grid */
-.mp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-bottom: 22px; }
-.mp-grid .mp-card { margin-bottom: 0; min-width: 0; }   /* min-width 0: long rows shrink to fit instead of pushing the card off a phone screen */
+/* Home's modules: 12 units per row; homeedit.js sets each module's row, start and width (--r, --c, --w). */
+.mp-home-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 22px; margin-bottom: 22px; position: relative; }
+.mp-home-grid > * { grid-row: var(--r); grid-column: var(--c) / span var(--w); }
+.mp-home-grid .mp-card { margin-bottom: 0; min-width: 0; }   /* min-width 0: long rows shrink to fit instead of pushing the card off a phone screen */
 
 /* tabs */
 .mp-tabs { display: inline-flex; background: var(--surface-2); border-radius: 999px; padding: 3px; border: 2px solid var(--border); }
@@ -931,7 +933,10 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
 /* ------------------------------------------------------------- tablets and small laptops */
 @media (max-width: 900px) {
   #mp-app { padding: 14px max(14px, env(safe-area-inset-right)) 14px max(14px, env(safe-area-inset-left)); }
-  .mp-grid { grid-template-columns: 1fr; }
+  /* small screens: modules stack in the same order; two small photos in a row share a line (.is-pair) */
+  .mp-home-grid { grid-template-columns: 1fr 1fr; gap: 18px 14px; }
+  .mp-home-grid > * { grid-row: auto; grid-column: 1 / -1; }
+  .mp-home-grid > .is-pair { grid-column: auto; }
   .mp-greeting { font-size: calc(17px * var(--head-size)); }
   .mp-modal { padding: 10px; }
   .mp-cal-cell { min-height: 84px; }
@@ -1500,7 +1505,7 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
 .mp-mini-lane[hidden] { display: none; }
 /* Home: walks right ON the Welcome card's bottom edge (Ali, 2026-12-15). The art has one empty row
    under the shoes (1/34 of its height), so the character is nudged down by that much to stand flush. */
-.mp-mini-lane.is-hero { right: 18px; bottom: 0; height: 72px; }
+.mp-mini-lane.is-hero { right: 62px; bottom: 0; height: 72px; }
 .mp-mini-lane.is-hero .mp-mini { bottom: calc(-62px / 34); }
 /* The bar is the header's ::after stripe (bottom: -9px, 4px tall), so its top is 5px below the header. */
 .mp-mini-lane.is-bar { left: 0; right: 0; bottom: -5px; height: 50px; }
@@ -1715,3 +1720,108 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
 .mp-clean-foot { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 12px 20px 16px; border-top: 2px solid var(--border); }
 .mp-clean-foot #mp-clean-note { flex: 1 1 200px; }
 .mp-btn.is-danger { background: #b3122a; border-color: #b3122a; color: #fff; }
+
+/* =====================================================================
+   CUSTOMIZABLE HOME (js/homeedit.js, js/photos.js; the rules are in js/layout.js)
+   ===================================================================== */
+/* The pencil in the Welcome box's bottom-right corner. Light until you point at it. */
+.mp-home-edit { position: absolute; right: 16px; bottom: 16px; z-index: 3; opacity: .75; }
+.mp-home-edit:hover, .mp-home-edit:focus-visible, .mp-home-edit[aria-pressed="true"] { opacity: 1; }
+.mp-home-edit[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+/* --- photo modules: the card itself is see-through; the frame inside is what you see --- */
+.mp-home-grid .mp-photo-mod { display: flex; padding: 0; border: 0; background: none; box-shadow: none; min-height: 240px; }
+.mp-photo-mod[data-height="short"] { height: 160px; min-height: 0; align-self: start; }
+.mp-photo-mod[data-height="medium"] { height: 280px; align-self: start; }
+.mp-photo-mod[data-height="tall"] { height: 440px; align-self: start; }
+/* The pixel shadow is a filter on the outside, so it follows scallops and pixel corners */
+.mp-photo-mod, .mp-photo-preview { filter: drop-shadow(var(--px) var(--px) 0 var(--pixel)); }
+.mp-frame { flex: 1; min-width: 0; display: flex; position: relative; padding: var(--size); border-radius: var(--radius); }
+.mp-photo-in { flex: 1; min-width: 0; position: relative; overflow: hidden; background: var(--surface-2);
+  border-radius: max(4px, calc(var(--radius) - var(--size) * .6)); }
+.mp-photo-in img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.mp-photo-in.is-missing img { visibility: hidden; }
+.mp-photo-wait { display: none; position: absolute; inset: 0; place-items: center; text-align: center; padding: 8px; color: var(--muted); }
+.mp-photo-in.is-missing .mp-photo-wait { display: grid; }
+/* Scalloped: a solid middle + a circle in every tile around it. "round" stretches the tiles a
+   touch so a whole number of bumps always fits. */
+.mp-frame.is-scallop { border-radius: 0;
+  -webkit-mask: linear-gradient(#000 0 0) center / calc(100% - var(--bump)) calc(100% - var(--bump)) no-repeat, radial-gradient(closest-side, #000 96%, transparent) 0 0 / var(--bump) var(--bump) round;
+  mask: linear-gradient(#000 0 0) center / calc(100% - var(--bump)) calc(100% - var(--bump)) no-repeat, radial-gradient(closest-side, #000 96%, transparent) 0 0 / var(--bump) var(--bump) round; }
+/* Pixel corners: each corner is cut in two square steps */
+.mp-frame.is-pixel, .mp-frame.is-pixel .mp-photo-in { --s: 6px; border-radius: 0;
+  clip-path: polygon(0 calc(var(--s) * 2), var(--s) calc(var(--s) * 2), var(--s) var(--s), calc(var(--s) * 2) var(--s), calc(var(--s) * 2) 0,
+    calc(100% - var(--s) * 2) 0, calc(100% - var(--s) * 2) var(--s), calc(100% - var(--s)) var(--s), calc(100% - var(--s)) calc(var(--s) * 2), 100% calc(var(--s) * 2),
+    100% calc(100% - var(--s) * 2), calc(100% - var(--s)) calc(100% - var(--s) * 2), calc(100% - var(--s)) calc(100% - var(--s)), calc(100% - var(--s) * 2) calc(100% - var(--s)), calc(100% - var(--s) * 2) 100%,
+    calc(var(--s) * 2) 100%, calc(var(--s) * 2) calc(100% - var(--s)), var(--s) calc(100% - var(--s)), var(--s) calc(100% - var(--s) * 2), 0 calc(100% - var(--s) * 2)); }
+.mp-frame.is-pixel .mp-photo-in { --s: 4px; }
+/* Stitched: a dashed line down the middle of the border */
+.mp-frame.is-stitch::after { content: ""; position: absolute; inset: calc(var(--size) / 2 - 1px); border: 2px dashed var(--line);
+  border-radius: calc(var(--radius) - var(--size) / 2); pointer-events: none; }
+/* Double: a thin line hugging the photo, then a gap, then the border */
+.mp-frame.is-double .mp-photo-in { overflow: visible; box-shadow: 0 0 0 calc(var(--size) * .22) var(--main), 0 0 0 calc(var(--size) * .5) var(--surface); }
+.mp-frame.is-double .mp-photo-in img { border-radius: inherit; }
+
+/* --- customize mode --- */
+.mp-home-grid.is-arranging { padding-bottom: 90px; user-select: none; -webkit-user-select: none; }
+.mp-home-grid.is-arranging .mp-mod { height: 210px; min-height: 0; align-self: stretch; overflow: hidden; }
+.mp-home-grid.is-arranging .mp-mod > :not(.mp-mod-tools) { opacity: .4; }
+.mp-home-grid.is-arranging .mp-photo-mod > :not(.mp-mod-tools) { opacity: 1; }
+.mp-mod-tools { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px; cursor: grab;
+  border-radius: calc(var(--radius) - 2px); }
+.mp-home-grid.is-arranging .mp-mod.is-dragging { z-index: 20; opacity: .85; pointer-events: none; }
+body.mp-is-dragging { cursor: grabbing; }
+.mp-mod-bar, .mp-mod-sizes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: 100%; padding: 4px; background: var(--surface);
+  border: 2px solid var(--border); border-radius: 12px; box-shadow: calc(var(--px) * .5) calc(var(--px) * .5) 0 var(--pixel); }
+.mp-mod-name { font-size: 12px; padding: 0 6px 0 2px; }
+.mp-mod-grip, .mp-mod-btn { min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: 8px; background: var(--surface-2); color: var(--text);
+  font-size: 13px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.mp-mod-grip { cursor: grab; font-size: 17px; color: var(--accent); touch-action: none; }   /* touch-action: a finger on the handle drags instead of scrolling */
+.mp-mod-btn:hover { background: var(--accent-soft); }
+.mp-mod-btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.mp-mod-btn:disabled { opacity: .35; cursor: default; }
+.mp-mod-btn .mp-icon { width: 11px; height: 11px; }
+.mp-slot { min-height: 64px; border: 3px dashed var(--border); border-radius: var(--radius); background: color-mix(in srgb, var(--surface) 45%, transparent);
+  color: var(--muted); font-size: 13px; font-weight: 700; cursor: pointer; z-index: 1; }
+.mp-slot:hover { border-color: var(--accent); color: var(--accent); }
+.mp-mod-grip:focus-visible, .mp-mod-btn:focus-visible, .mp-slot:focus-visible, .mp-choice:focus-visible, .mp-photo-preview:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
+/* Where the module will land */
+.mp-home-grid > .mp-drop { position: absolute; grid-area: auto; z-index: 15; pointer-events: none; display: grid; place-items: center;
+  border: 3px dashed var(--accent); border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-weight: 800; }
+.mp-home-grid > .mp-drop.is-line { border: 0; border-radius: 3px; background: var(--accent); }
+.mp-home-grid > .mp-drop.is-swap { background: color-mix(in srgb, var(--surface) 75%, transparent); }
+/* The button bar */
+.mp-home-bar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 70; display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 24px);
+  padding: 8px 12px; background: var(--surface); border: 2px solid var(--border); border-radius: 999px; box-shadow: var(--px) var(--px) 0 var(--pixel), var(--shadow); }
+.mp-home-bar-tip { margin: 0 6px; }
+.mp-home-bar .mp-btn:disabled { opacity: .45; cursor: default; }
+
+/* --- the Edit photo pop-up --- */
+.mp-photo-body { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+.mp-photo-body > :first-child { position: sticky; top: 0; }
+.mp-photo-preview { display: flex; width: 100%; max-height: 380px; touch-action: none; }
+.mp-photo-preview.can-drag { cursor: move; }
+.mp-photo-fields { display: grid; gap: 14px; min-width: 0; }
+.mp-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.mp-choice { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 2px solid var(--border); border-radius: 10px; background: var(--surface-2);
+  color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; }
+.mp-choice:hover { border-color: var(--accent); }
+.mp-choice[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.mp-choice-chip { width: 22px; height: 22px; border-radius: 5px; border: 1px solid rgba(0, 0, 0, .15); }
+.mp-swatch-gap { width: 6px; }
+.mp-photo-range { width: 100%; accent-color: var(--accent); }
+.mp-photo-foot { display: flex; align-items: center; gap: 8px; padding: 12px 20px 16px; border-top: 2px solid var(--border); }
+.mp-photo-foot #mp-photo-save { margin-left: auto; }
+
+@media (max-width: 700px) {
+  .mp-hero { padding-bottom: 54px; }                       /* room for the pencil under the 3 number chips */
+  .mp-home-edit { right: 12px; bottom: 12px; }
+  .mp-photo-mod[data-height="tall"] { height: 380px; }
+  .mp-home-bar { bottom: calc(74px + env(safe-area-inset-bottom)); }
+  .mp-home-bar-tip { display: none; }
+  .mp-mod-grip, .mp-mod-btn { min-width: 38px; height: 36px; }
+  .mp-photo-body { grid-template-columns: 1fr; }
+  .mp-photo-body > :first-child { position: static; }
+  .mp-photo-preview { max-height: 260px; }
+  .mp-photo-foot { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+}

@@ -87,7 +87,8 @@ function heroContentRight(hero) {
 function fitHeroLane(l) {
   const hero = l.parentElement;
   const left = Math.ceil(heroContentRight(hero)) + 20;
-  const room = hero.clientWidth - 18 - left;
+  // 62 = the pencil button in the corner (keep in step with .mp-mini-lane.is-hero in style.css)
+  const room = hero.clientWidth - 62 - left;
   l.style.left = left + "px";
   return room >= MIN_ROOM;
 }

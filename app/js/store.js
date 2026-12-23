@@ -53,11 +53,14 @@
      homeStart: true              open on your pixel home (world.js) each time; false = straight to the planner
      miniMe: true                 show the little walking you in the planner (minime.js)
      themeSprites: true           character themes show their wandering characters (false = scenery only)
+     home: { rows: [[module, ...], ...] }   how the Home page is arranged, incl. your photos (see layout.js;
+                                  the photo files themselves are in IndexedDB like attachments)
      updated: 1765700000000       when it was last saved (ms since 1970)
    }
    ===================================================================== */
 import { normalizeAvatar } from "./avatar.js";
 import { normRepeat, resetIfDue } from "./repeat.js";
+import { defaultHome, normHome, photoFiles } from "./layout.js";
 import { $, uid, parseDay, toast } from "./utils.js";
 
 export const LS_DATA = "myplanner.data";     // localStorage key for everything
@@ -116,7 +119,8 @@ export function emptyData() {
     events: [], calDetails: false, calHide: [],
     avatar: null, homeStart: true, miniMe: true, themeSprites: true,
     mindmap: { nodes: [], links: [] },
-    gcalSeen: [], gcalLast: null
+    gcalSeen: [], gcalLast: null,
+    home: defaultHome()
   };
 }
 
@@ -159,7 +163,15 @@ export function normalize(d) {
   // and when the last import was.
   out.gcalSeen = (Array.isArray(d.gcalSeen) ? d.gcalSeen : []).filter((g) => typeof g === "string" && g).slice(-10000);
   out.gcalLast = d.gcalLast && typeof d.gcalLast.at === "number" ? { at: d.gcalLast.at, added: Number(d.gcalLast.added) || 0 } : null;
+  out.home = normHome(d.home);                     // how Home is arranged (missing = the original layout)
   return out;
+}
+
+// Every stored file your planner points to: card attachments + Home page photos.
+// Sync, backups and the clean-up of unused files all use this ONE list. A file that isn't
+// on it gets deleted as "unused", so anything new that stores files must be added here.
+export function fileRefs(data = state.data) {
+  return data.board.cards.flatMap((c) => c.files).concat(photoFiles(data.home));
 }
 
 function normNote(r, cats) {

@@ -13,11 +13,12 @@
      6. start cloud sync + sign-in (sync.js), which tells the login screen when you're in
    ===================================================================== */
 import { app, $, toast, todayKey } from "./utils.js";
-import { state, load, save, flush, hasPendingSave, askPersistentStorage, LS_DATA, LS_THEME, normalize } from "./store.js";
+import { state, load, save, flush, hasPendingSave, askPersistentStorage, LS_DATA, LS_THEME, normalize, fileRefs } from "./store.js";
 import { sweepOrphans } from "./files.js";
 import { applyTheme, wireThemeMenu, sprinkleStars, DEFAULT_THEME } from "./themes.js";
 import { initLogin } from "./login.js";
 import { wireEvents, renderTimeline, closeEvent } from "./events.js";
+import { wireHomeEdit, renderHomeLayout, stopHomeEdit } from "./homeedit.js";
 import { greet, renderSubline, renderStats } from "./home.js";
 import { renderTodos, wireTodos, syncBoxTitles, resetRecurring } from "./todos.js";
 import { renderNotes, layoutNotes, wireReminders, primeReminderAlerts } from "./notes.js";
@@ -47,8 +48,9 @@ function showView(view) {
     a.classList.toggle("is-active", on);
     if (on) { a.setAttribute("aria-current", "page"); } else { a.removeAttribute("aria-current"); }
   });
+  if (view !== "home") { stopHomeEdit(); }
   // Each screen is drawn when it's shown (hidden screens can't measure themselves).
-  if (view === "home") { renderTodos(); renderNotes(); renderTimeline(); }
+  if (view === "home") { renderHomeLayout(); renderTodos(); renderNotes(); renderTimeline(); }
   if (view === "board") { renderBoard(); }
   if (view === "calendar") { renderCalendar(); } else { hideCalendarExtras(); }   // the double-click mini pop-up goes away when you leave
   if (view === "mind") { renderMind(); } else { hideMind(); }
@@ -92,6 +94,8 @@ function boot() {
   wireCalendar();
   wireEvents();
   wireMind();
+  // Arranging the Home page (the pencil on the Welcome box). Sticky notes measure their board, so they're re-laid out after.
+  wireHomeEdit(layoutNotes);
   // Google Calendar import: after an import, redraw the screens that show events.
   wireGcal(() => { renderTimeline(); if (state.view === "calendar") { renderCalendar(); } });
   wireCleanup(["mp-cal-clean", "mp-set-clean"]);
@@ -113,10 +117,9 @@ function boot() {
   route();
   renderStats();
 
-  // Tidy up attachment files that no card points to (e.g. if the app closed mid-upload).
-  const keep = [];
-  state.data.board.cards.forEach((c) => c.files.forEach((f) => keep.push(f.id)));
-  setTimeout(() => sweepOrphans(keep), 3000);
+  // Tidy up attachment files that nothing points to (e.g. if the app closed mid-upload).
+  // (The list is made when it runs, so a photo added in the first 3 seconds isn't mistaken for a leftover.)
+  setTimeout(() => sweepOrphans(fileRefs().map((f) => f.id)), 3000);
 
   askPersistentStorage();
 

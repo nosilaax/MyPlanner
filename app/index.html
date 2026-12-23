@@ -77,6 +77,13 @@
         <rect x="1" y="0" width="5" height="1"/><rect x="0" y="1" width="7" height="3"/><rect x="1" y="4" width="5" height="1"/>
         <rect x="1" y="5" width="1" height="1"/><rect x="0" y="6" width="1" height="1"/>
       </symbol>
+      <symbol id="px-pencil" viewBox="0 0 9 9" shape-rendering="crispEdges">
+        <path d="M6 0h2v1h1v2H8v1H7V3H6V2H5V1h1zM4 2h1v1h1v1h1v1H6v1H5v1H4v1H3V7H2V6H1V5h1V4h1V3h1zM0 7h1v1h1v1H0z"/>
+      </symbol>
+      <symbol id="px-photo" viewBox="0 0 7 7" shape-rendering="crispEdges">
+        <rect x="0" y="0" width="7" height="1"/><rect x="0" y="6" width="7" height="1"/><rect x="0" y="0" width="1" height="7"/><rect x="6" y="0" width="1" height="7"/>
+        <rect x="4" y="2" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="1" y="4" width="5" height="2"/>
+      </symbol>
       <symbol id="px-gear" viewBox="0 0 7 7" shape-rendering="crispEdges">
         <rect x="3" y="0" width="1" height="1"/><rect x="0" y="3" width="1" height="1"/><rect x="6" y="3" width="1" height="1"/><rect x="3" y="6" width="1" height="1"/>
         <rect x="1" y="1" width="5" height="1"/><rect x="1" y="5" width="5" height="1"/><rect x="1" y="2" width="1" height="3"/><rect x="5" y="2" width="1" height="3"/>
@@ -314,11 +321,17 @@
         <button type="button" class="mp-stat" data-goto="todos"><span id="mp-stat-todos" class="mp-stat-num">&ndash;</span><span class="mp-stat-label">to-dos left today</span></button>
         <button type="button" class="mp-stat" data-goto="calendar"><span id="mp-stat-rem" class="mp-stat-num">&ndash;</span><span class="mp-stat-label">due today</span></button>
       </div>
+      <!-- The pencil: arrange the page (js/homeedit.js) -->
+      <button id="mp-home-edit" class="mp-icon-btn mp-home-edit" type="button" aria-pressed="false" aria-label="Customize this page" title="Customize this page">
+        <svg class="mp-icon" aria-hidden="true"><use href="#px-pencil"/></svg>
+      </button>
     </section>
 
-    <div class="mp-grid">
+    <!-- The modules you can move around. data-mod = the module's id in layout.js; homeedit.js puts each
+         one in its row + column, and adds your photos here too. -->
+    <div id="mp-home-grid" class="mp-home-grid">
       <!-- ---------- To-dos -->
-      <section id="mp-todos-card" class="mp-card mp-todos-card">
+      <section id="mp-todos-card" class="mp-card mp-mod mp-todos-card" data-mod="todos">
         <div class="mp-section-head">
           <h2 class="mp-h2"><svg class="mp-icon"><use href="#px-heart"/></svg> To-Dos</h2>
           <div class="mp-tabs" role="tablist">
@@ -344,7 +357,7 @@
       </section>
 
       <!-- ---------- Reminders (sticky notes) -->
-      <section class="mp-card mp-rem-card">
+      <section class="mp-card mp-mod mp-rem-card" data-mod="notes">
         <div class="mp-section-head">
           <div class="mp-head-title">
             <h2 class="mp-h2"><svg class="mp-icon mp-bell"><use href="#px-bell"/></svg> Reminders</h2>
@@ -359,16 +372,26 @@
           <div id="mp-notes-empty" class="mp-notes-empty">No sticky notes yet. Hit &ldquo;+ Note&rdquo; to stick one up!</div>
         </div>
       </section>
-    </div>
 
     <!-- ---------- Today's timeline (events for today; js/events.js › renderTimeline) -->
-    <section id="mp-timeline-card" class="mp-card mp-timeline-card">
+    <section id="mp-timeline-card" class="mp-card mp-mod mp-timeline-card" data-mod="timeline">
       <div class="mp-section-head">
         <h2 class="mp-h2"><svg class="mp-icon"><use href="#px-cal"/></svg> Today&rsquo;s Timeline <span id="mp-timeline-date" class="mp-small mp-muted mp-tl-date"></span></h2>
         <button id="mp-timeline-add" class="mp-btn mp-btn-primary mp-btn-sm" type="button">+ Event</button>
       </div>
       <div id="mp-timeline" class="mp-timeline"></div>
     </section>
+    </div>
+
+    <!-- Shown while you're arranging the page (js/homeedit.js) -->
+    <div id="mp-home-bar" class="mp-home-bar" role="toolbar" aria-label="Customize this page" hidden>
+      <p class="mp-home-bar-tip mp-small">Drag a module by its <b>&#10303;</b> handle, or pick a size.</p>
+      <button type="button" class="mp-btn mp-btn-sm" id="mp-home-photo">+ Photo</button>
+      <button type="button" class="mp-btn mp-btn-sm" id="mp-home-undo">Undo</button>
+      <button type="button" class="mp-btn mp-btn-sm" id="mp-home-reset" title="Back to the original arrangement. Photos stay, below everything else.">Reset</button>
+      <button type="button" class="mp-btn mp-btn-sm mp-btn-primary" id="mp-home-done">Done</button>
+    </div>
+    <input id="mp-photo-input" type="file" accept="image/*" hidden>
   </main>
 
   <!-- ===================================================== BOARD screen: kanban with your own buckets -->
@@ -799,6 +822,29 @@
           <span class="mp-field-label">Install on your phone</span>
           <p class="mp-small mp-muted mp-set-p">iPhone: open this page in Safari, tap Share, then &ldquo;Add to Home Screen&rdquo;. Android: open it in Chrome, tap the &#8942; menu, then &ldquo;Install app&rdquo; (or &ldquo;Add to Home screen&rdquo;).</p>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================== PHOTO pop-up: crop + border (js/photos.js fills in the choices) -->
+  <div id="mp-photo-modal" class="mp-modal" hidden>
+    <div class="mp-modal-backdrop" id="mp-photo-backdrop"></div>
+    <div class="mp-modal-box mp-card mp-photo-box" role="dialog" aria-modal="true" aria-labelledby="mp-photo-heading">
+      <div class="mp-modal-head">
+        <h2 class="mp-h2" id="mp-photo-heading"><svg class="mp-icon"><use href="#px-photo"/></svg> Edit photo</h2>
+        <button type="button" class="mp-x mp-modal-x" id="mp-photo-x" aria-label="Close without saving">&times;</button>
+      </div>
+      <div class="mp-modal-body mp-photo-body">
+        <div>
+          <div id="mp-photo-preview" class="mp-photo-preview"></div>
+          <p id="mp-photo-tip" class="mp-small mp-muted">Drag the photo to choose which part shows.</p>
+        </div>
+        <div id="mp-photo-fields" class="mp-photo-fields"></div>
+      </div>
+      <div class="mp-photo-foot">
+        <button type="button" class="mp-btn mp-btn-sm" id="mp-photo-swap">Change photo</button>
+        <button type="button" class="mp-btn mp-btn-sm" id="mp-photo-remove">Remove</button>
+        <button type="button" class="mp-btn mp-btn-sm mp-btn-primary" id="mp-photo-save">Save</button>
       </div>
     </div>
   </div>

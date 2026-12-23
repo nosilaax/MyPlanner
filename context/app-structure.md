@@ -18,6 +18,9 @@ Last verified: 2026-12-15 against the code in `app\` (sw.js v13).
 | `js/utils.js` | Shared helpers: elements, dates, `dueStatus()` (Coming up/Due/Overdue rule), toasts, colors |
 | `js/themes.js` | Theme list + menu (groups: Fun, Character themes, Basic), background stars, `DARK_THEMES`, `refreshThemeExtras()` |
 | `js/home.js` | Greeting, stat chips, confetti |
+| `js/layout.js` | The rules for how Home is arranged (`state.data.home`): rows of 12 units, sizes, moving / swapping / resizing, `normHome()`. No screen code |
+| `js/homeedit.js` | Draws Home in that arrangement + customize mode (pencil on the Welcome box): dragging, size buttons, ↑ ↓, empty spaces, Undo / Reset. `homeBusy()` tells sync to wait |
+| `js/photos.js` | Home's photo modules: shrink + store the picture, draw the bordered frame, the Edit photo pop-up |
 | `js/todos.js` | To-dos and to-do categories (in the code: "boxes"), incl. the "Recurring task" picker in the edit form |
 | `js/repeat.js` | Rules for recurring to-dos: next reset day, un-check when due, words for the label (date math only) |
 | `js/notes.js` | Sticky-note reminders |
@@ -79,6 +82,14 @@ Keys starting with `_` are screen-only and never saved.
 - Sizes: `--me` (art pixel size: 6 / 5 / 4 / 3 by screen) sets the character; `--house-w` is worked out from it so the door is about 82% of your height (capped by the sky height; may poke past phone edges). `--gf` = grass height as a part of the screen.
 - Chibi: avatar.js draws the head things through `headPainter` (head-grid numbers × 1.5, snapped to pixels); body is on the real grid from `BODY_TOP` (21).
 - Settings: Edit my character, Visit my pixel home, "Start at my pixel home" (`homeStart`), "Show my mini character" (`miniMe`), "Show the wandering characters in character themes" (`themeSprites`; scenery like lanterns stays). Header 🏠 button opens the yard.
+
+## Customizable Home (layout.js, homeedit.js, photos.js)
+- `state.data.home = { rows: [[{ id, start, span, photo? }]] }`. A row is 12 units (so 1/4, 1/3, 1/2, 2/3, 3/4 and full all fit exactly); unused units are empty space. `todos`, `notes`, `timeline` always exist; photos have ids starting `p_`. The Welcome box is fixed at the top (it holds the pencil).
+- Drop rules: between rows = new row; empty space = goes there (shrinks to fit); side of a module = shares the row (equal widths if too full, 4 at most); middle = swap. Growing a module pushes neighbors that no longer fit to a new row below.
+- 900px and narrower: everything stacks in the same order; two neighboring photos of half a row or less share a line.
+- Photo files are stored like attachments (IndexedDB, then the `attachments` bucket). **`fileRefs()` in store.js is the one list of files in use** (sync, backup and the unused-file sweep read it). Add any new kind of stored file there or it gets deleted as unused.
+- Pictures are shrunk to 1600px at most and redrawn, which also drops camera info such as location.
+- Border = the frame's padding (thickness) + background (design tile); its shape is a CSS mask / clip-path. Colors are saved as a theme color name (follows the theme) or #rrggbb. To add a design: `PATTERNS` in layout.js + `patternCss()` / `TILES` in photos.js. To add a style: `STYLES` + a `.mp-frame.is-…` rule.
 
 ## Behaviors worth knowing
 - **Card categories:** a to-do category linked to a card is that card's checklist (card shows `2/5`). Title follows the card. Greys out when the card is in a Done bucket or deleted. Steps can also be added from the card editor (goes to the Today category, created if needed).

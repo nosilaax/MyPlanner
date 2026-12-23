@@ -61,9 +61,10 @@
        files = attachment ids already uploaded from here
    ===================================================================== */
 import { mindBusy } from "./mindmap.js";
+import { homeBusy } from "./homeedit.js";
 import { todoBusy } from "./todos.js";
 import { $, toast } from "./utils.js";
-import { state, onSaved, replaceData, savedDoc, persistable, flush, hasPendingSave, load, DATA_VERSION, LS_DATA } from "./store.js";
+import { state, fileRefs, onSaved, replaceData, savedDoc, persistable, flush, hasPendingSave, load, DATA_VERSION, LS_DATA } from "./store.js";
 import { getFile, putFile, clearFiles } from "./files.js";
 
 const LS_CONN = "myplanner.supabase";          // { url, key } typed on the login screen (optional)
@@ -174,6 +175,7 @@ function userIsEditing() {
   if (ed && !ed.hidden) { return true; }
   if (mindBusy()) { return true; }   // holding a Mind Map bubble, or typing a thought
   if (todoBusy()) { return true; }   // editing a to-do (the focus may be on a button there, not a text box)
+  if (homeBusy()) { return true; }   // arranging the Home page
   const a = document.activeElement;
   // (Typing in Settings or on the login screen doesn't count: those aren't your planner.)
   if (!a || a.closest("#mp-settings") || a.closest("#mp-login")) { return false; }
@@ -602,13 +604,12 @@ function chooseThisDevice() {
 }
 
 /* ------------------------------------------------------------ attachments */
-// For every file a card points to: upload it if only this device has it,
+// For every file a card or a Home page photo points to: upload it if only this device has it,
 // download it if only the cloud has it. Then (once a day) delete cloud files
 // that no card uses any more.
 async function syncFiles() {
   if (!sb || !user || meta.dirty || waitingChoice) { return; }   // only when this device matches the cloud
-  const refs = [];
-  state.data.board.cards.forEach((c) => c.files.forEach((f) => refs.push(f)));
+  const refs = fileRefs();   // card attachments + Home page photos
   const uploaded = new Set(meta.files);
   const store = sb.storage.from(BUCKET);
 
@@ -620,7 +621,7 @@ async function syncFiles() {
       if (!error) { uploaded.add(f.id); }
     } else if (!blob) {
       const { data, error } = await store.download(path);
-      if (!error && data) { await putFile(f.id, data); uploaded.add(f.id); }
+      if (!error && data) { await putFile(f.id, data); uploaded.add(f.id); document.dispatchEvent(new CustomEvent("mp:file", { detail: f.id })); }
     }
   }
   // Forget ids no card uses (keeps the list short).

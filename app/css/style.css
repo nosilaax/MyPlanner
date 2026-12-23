@@ -1731,9 +1731,14 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
 
 /* --- photo modules: the card itself is see-through; the frame inside is what you see --- */
 .mp-home-grid .mp-photo-mod { display: flex; padding: 0; border: 0; background: none; box-shadow: none; min-height: 240px; }
-.mp-photo-mod[data-height="short"] { height: 160px; min-height: 0; align-self: start; }
-.mp-photo-mod[data-height="medium"] { height: 280px; align-self: start; }
-.mp-photo-mod[data-height="tall"] { height: 440px; align-self: start; }
+.mp-home-grid .mp-photo-mod.has-height { min-height: 0; }
+/* --- a height you set by dragging a corner: the module's list scrolls inside it, or grows to fill it --- */
+.mp-mod.has-height { align-self: start; }
+.mp-todos-card.has-height, .mp-timeline-card.has-height, .has-height .mp-timeline { display: flex; flex-direction: column; }
+.mp-mod.has-height > * { flex-shrink: 0; }
+.mp-mod.has-height > .mp-todo-body, .mp-mod.has-height > .mp-timeline, .mp-mod.has-height > .mp-notes { flex: 1 1 0; min-height: 0 !important; max-height: none; }   /* !important: notes.js sets a min-height for the unscrolled board */
+.mp-mod.has-height > .mp-notes { overflow: hidden auto; }
+.has-height .mp-tl-scroll { flex: 1 1 0; min-height: 0; max-height: none; }
 /* The pixel shadow is a filter on the outside, so it follows scallops and pixel corners */
 .mp-photo-mod, .mp-photo-preview { filter: drop-shadow(var(--px) var(--px) 0 var(--pixel)); }
 .mp-frame { flex: 1; min-width: 0; display: flex; position: relative; padding: var(--size); border-radius: var(--radius); }
@@ -1764,21 +1769,20 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
 
 /* --- customize mode --- */
 .mp-home-grid.is-arranging { padding-bottom: 90px; user-select: none; -webkit-user-select: none; }
-.mp-home-grid.is-arranging .mp-mod { height: 210px; min-height: 0; align-self: stretch; overflow: hidden; }
 .mp-home-grid.is-arranging .mp-mod > :not(.mp-mod-tools) { opacity: .4; }
 .mp-home-grid.is-arranging .mp-photo-mod > :not(.mp-mod-tools) { opacity: 1; }
 .mp-mod-tools { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px; cursor: grab;
   border-radius: calc(var(--radius) - 2px); }
 .mp-home-grid.is-arranging .mp-mod.is-dragging { z-index: 20; opacity: .85; pointer-events: none; }
 body.mp-is-dragging { cursor: grabbing; }
-.mp-mod-bar, .mp-mod-sizes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: 100%; padding: 4px; background: var(--surface);
+body.mp-is-dragging .mp-home-bar { visibility: hidden; }   /* out of the way while you drag */
+.mp-mod-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: 100%; padding: 4px; background: var(--surface);
   border: 2px solid var(--border); border-radius: 12px; box-shadow: calc(var(--px) * .5) calc(var(--px) * .5) 0 var(--pixel); }
 .mp-mod-name { font-size: 12px; padding: 0 6px 0 2px; }
 .mp-mod-grip, .mp-mod-btn { min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: 8px; background: var(--surface-2); color: var(--text);
   font-size: 13px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
 .mp-mod-grip { cursor: grab; font-size: 17px; color: var(--accent); touch-action: none; }   /* touch-action: a finger on the handle drags instead of scrolling */
 .mp-mod-btn:hover { background: var(--accent-soft); }
-.mp-mod-btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .mp-mod-btn:disabled { opacity: .35; cursor: default; }
 .mp-mod-btn .mp-icon { width: 11px; height: 11px; }
 .mp-slot { min-height: 64px; border: 3px dashed var(--border); border-radius: var(--radius); background: color-mix(in srgb, var(--surface) 45%, transparent);
@@ -1790,6 +1794,18 @@ body.mp-is-dragging { cursor: grabbing; }
   border: 3px dashed var(--accent); border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-weight: 800; }
 .mp-home-grid > .mp-drop.is-line { border: 0; border-radius: 3px; background: var(--accent); }
 .mp-home-grid > .mp-drop.is-swap { background: color-mix(in srgb, var(--surface) 75%, transparent); }
+/* The two bottom corners: an L-shaped bracket you drag. The button is bigger than the bracket, so it's easy to grab. */
+.mp-corner { position: absolute; bottom: -8px; width: 40px; height: 40px; padding: 0; border: 0; background: none; touch-action: none; }
+.mp-corner::before { content: ""; position: absolute; bottom: 4px; width: 20px; height: 20px; border: solid var(--accent); }
+.mp-corner.is-right { right: -8px; cursor: nwse-resize; }
+.mp-corner.is-right::before { right: 4px; border-width: 0 6px 6px 0; border-bottom-right-radius: 14px; }
+.mp-corner.is-left { left: -8px; cursor: nesw-resize; }
+.mp-corner.is-left::before { left: 4px; border-width: 0 0 6px 6px; border-bottom-left-radius: 14px; }
+.mp-corner:hover::before, .mp-corner:focus-visible::before { width: 26px; height: 26px; }
+.mp-corner:focus-visible { outline: 3px solid var(--accent-2); border-radius: 10px; }
+.mp-home-grid.is-arranging .mp-mod.is-resizing { z-index: 20; transition: width .1s steps(3), margin-left .1s steps(3); }
+.mp-home-grid.is-arranging.is-arranging .mp-size-tag { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 6; padding: 5px 12px; opacity: 1; white-space: nowrap;
+  background: var(--accent); color: var(--on-accent); border-radius: 999px; font-size: 12px; font-weight: 800; pointer-events: none; }
 /* The button bar */
 .mp-home-bar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 70; display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 24px);
   padding: 8px 12px; background: var(--surface); border: 2px solid var(--border); border-radius: 999px; box-shadow: var(--px) var(--px) 0 var(--pixel), var(--shadow); }
@@ -1816,10 +1832,10 @@ body.mp-is-dragging { cursor: grabbing; }
 @media (max-width: 700px) {
   .mp-hero { padding-bottom: 54px; }                       /* room for the pencil under the 3 number chips */
   .mp-home-edit { right: 12px; bottom: 12px; }
-  .mp-photo-mod[data-height="tall"] { height: 380px; }
   .mp-home-bar { bottom: calc(74px + env(safe-area-inset-bottom)); }
   .mp-home-bar-tip { display: none; }
   .mp-mod-grip, .mp-mod-btn { min-width: 38px; height: 36px; }
+  .mp-corner { width: 52px; height: 52px; }
   .mp-photo-body { grid-template-columns: 1fr; }
   .mp-photo-body > :first-child { position: static; }
   .mp-photo-preview { max-height: 260px; }

@@ -12,7 +12,7 @@
    Restoring REPLACES everything on this device with the backup.
    ===================================================================== */
 import { $, toast } from "./utils.js";
-import { state, persistable, normalize, flush, save, DATA_VERSION } from "./store.js";
+import { state, fileRefs, persistable, normalize, flush, save, DATA_VERSION } from "./store.js";
 import { openMaker, goHome } from "./world.js";
 import { refreshThemeExtras } from "./themes.js";
 import { getFile, putFile, clearFiles, blobToBase64, base64ToBlob } from "./files.js";
@@ -72,9 +72,8 @@ function renderStorage() {
 function exportBackup() {
   msg("Packing up your planner…");
   const data = persistable();
-  const ids = [];
-  data.board.cards.forEach((c) => c.files.forEach((f) => ids.push({ id: f.id, type: f.type })));
-  // Read every attachment and turn it into text, one after another.
+  const ids = fileRefs(data);   // card attachments + Home page photos
+  // Read every one and turn it into text, one after another.
   Promise.all(ids.map((f) => getFile(f.id).then((blob) => (blob ? blobToBase64(blob).then((b64) => ({ id: f.id, type: f.type, base64: b64 })) : null))))
     .then((files) => {
       const doc = { app: "MyPlanner", kind: "backup", version: DATA_VERSION, exported: new Date().toISOString(), data, files: files.filter(Boolean) };

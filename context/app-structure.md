@@ -34,7 +34,9 @@ Last verified: 2026-12-15 against the code in `app\` (sw.js v13).
 | `js/avatar.js` | Your pixel character: every option (hair, eyes, colors…) and the code that draws it as an SVG. Saved as numbers in `state.data.avatar` |
 | `js/world.js` | Your pixel world after login: character creator, the yard (house, signs, walking), inside the house. Decides creator vs home vs straight to the planner |
 | `js/minime.js` | The little you in the planner: walks/emotes in the Welcome card and on top of the Board/Calendar cards, jumps on tab switch |
-| `js/mindmap.js` | Mind Map screen: head, thought balloons, physics (`PHYS` numbers at the top), dragging/panning, connect lines, add/edit pop-up, bottom action bar. `mindBusy()` tells sync to wait |
+| `js/mindmap.js` | Mind Map screen: head, thought balloons, physics (`PHYS` numbers at the top), dragging/panning, connect lines, add/edit pop-up, bottom action bar. `mindBusy()` tells sync to wait. Also the Bubbles / Draw sub tabs (`showTab`) and `fillBackdrop()`, the still copy of the bubbles behind the Draw page |
+| `js/draw.js` | Mind Map › Draw: stylus / finger / mouse input, palm rejection, pan + pinch, toolbar, undo/redo, the two canvases. `drawBusy()` tells sync to wait |
+| `js/ink.js` | One hand-drawn line: points ⇄ short text, dropping points you can't see, the pressure-shaped outline, eraser hit test, `normDrawing()`, size limit `MAX_INK`. No screen code |
 | `js/gcal.js` | Import from Google Calendar (one-time copy): Google sign-in pop-up, Calendar API read, "Found… Import?" confirm, adds normal events with `gid`, remembers ids in `gcalSeen`. Client ID in `js/google-config.js` |
 | `js/cleanup.js` | Clean up calendar: duplicate groups (name + description), all-events list with search, bulk delete |
 | `js/roamers.js` | Character themes: the pixel characters/creatures that wander along the bottom of the screen (theme's `roamers` list in themes.js; walking is CSS), their props and element effects, and the theme's scenery (`decor`: lanterns, mountains, emblem) |
@@ -53,13 +55,14 @@ Saved as JSON in localStorage key `myplanner.data` (theme also in `myplanner.the
 - `board.buckets[]`: `{id, name, color, wip, done}` (array order = column order)
 - `board.cards[]`: `{id, title, bucket, priority 0-3, due, tags[], cat, desc, notes, files[], created, updated}` (array order = order in its bucket). `cat` = a category NAME.
 - `events[]`: `{id, title, desc, start, end, allDay, time, endTime, location, cat, color, created, updated}`. Dates "YYYY-MM-DD" (end ≥ start), times "HH:MM". `calDetails` (true/false) = calendar bubbles show more.
+- `drawing.strokes[]`: `{id, t: "pen"|"hi", c, w, d}` (`c` "" = the theme's text color, `d` = points as text, see ink.js). Tool choices are per device (`myplanner.draw`, `myplanner.mindTab`).
 - Attachments: bytes in IndexedDB db `myplanner`, store `files`, key = file id. Cards keep `{id, name, size, type, date}`.
 Keys starting with `_` are screen-only and never saved.
 
 ## Sync (Supabase)
 - Cloud: table `public.planner_docs` (one row per user: `user_id`, `data` jsonb = the whole saved doc, `version`, `updated_at`); private Storage bucket `attachments` at `<user id>/<file id>`. RLS: own row/folder only. SQL: `context\supabase-setup.sql`.
 - This browser: `myplanner.supabase` (URL + key, only if typed on the login screen), `myplanner.auth` (sign-in: in localStorage if "Stay signed in", else sessionStorage), `myplanner.stay` ("1"/"0"), `myplanner.themeIntro` (one-time switch to Primary Pop done), `myplanner.sync` (`base` version, `dirty`, uploaded file ids), `myplanner.sync.other` (copy that lost a conflict).
-- Flow: `store.flush()` calls the `onSaved` hook → upload 2 s later (right away when the app is hidden/closed). Download on sign-in/start, on return to the app or window focus, when back online, every 20 s, and **live** via Supabase Realtime (`startLive`: a channel on your planner_docs row; needs step 4 of supabase-setup.sql, falls back to the 20 s check). Upload only succeeds if the cloud is still at `base` (else download first). Both changed → newer `updated` wins, other kept for "Download the other copy". First connect with data on both sides → you choose. Cloud data is not applied while the card editor is open or you're typing (next check picks it up).
+- Flow: `store.flush()` calls the `onSaved` hook → upload 2 s later (right away when the app is hidden/closed). Download on sign-in/start, on return to the app or window focus, when back online, every 20 s, and **live** via Supabase Realtime (`startLive`: a channel on your planner_docs row; needs step 4 of supabase-setup.sql, falls back to the 20 s check). The regular check asks for the version number only and downloads the planner just when it changed. Upload only succeeds if the cloud is still at `base` (else download first). Both changed → newer `updated` wins, other kept for "Download the other copy". First connect with data on both sides → you choose. Cloud data is not applied while the card editor is open or you're typing (next check picks it up).
 - Files: after a sync, uploads attachments the cloud lacks and downloads ones this device lacks; unused cloud files older than a day are deleted (max once a day).
 
 ## Categories (js/cats.js)

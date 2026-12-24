@@ -2,6 +2,10 @@
 
 Part of the MyPlanner context. Newest first.
 
+- **2026-12-23 · Drawings are saved as lines (points), not pictures, inside the planner document.** They sync, back up and undo like everything else, stay sharp when zoomed, and black ink turns white on dark themes. Limit about 800,000 letters (roughly a thousand handwritten words), because the planner must fit in ~5 MB of browser storage. If Ali wants many pages, move drawings to files like attachments.
+- **2026-12-23 · The drawing shows only on the Draw tab**, with the bubbles faint behind it (can be switched off). Bubbles float around, so ink on the Bubbles tab wouldn't stay lined up. (Claude's call, easy to change.)
+- **2026-12-23 · Fingers draw until a stylus is first used, then they move the page**, so a resting hand leaves no marks. "Finger draws" switches it back.
+
 - **2026-12-15 · Google Calendar is a one-time import, via Google's browser sign-in (token model).** Ali didn't want to stay connected: imported events become normal events (edit/delete/sync), and Google is never changed. No client secret, server or Supabase Google setup needed. "Import again" remembers every imported Google id so duplicates and deleted ones don't come back. Duplicate clean-up only pre-ticks exact copies (same day + time); same name on other days is left for you to decide.
 
 - **2026-12-15 · Mind Map saves only where bubbles like to float (ax/ay from their parent), not their live physics positions.** Saving 60 times a second would flood sync. Moving a main thought takes its side thoughts along because theirs are relative. Side thoughts tie to a main thought; main thoughts tie to your head (no deeper levels yet; easy to add).

@@ -44,6 +44,7 @@
                     calendar events (events.js). start/end = "YYYY-MM-DD" (end >= start, so an
                     event can span days). time/endTime = "HH:MM" ("" when allDay). cat = category
                     name like cards. color = "#rrggbb" or "" (then the category's color is used).
+     drawing: { strokes: [{ id, t, c, w, d }] }   the Mind Map's Draw tab: your hand-drawn lines (see ink.js)
      calDetails: false            calendar bubbles show more than the title (time, place) when true
      calHide: []                  calendar category filter: the category names (lowercase) you've
                                   UNticked, plus "__none__" for "No category". Empty = show all.
@@ -60,6 +61,7 @@
    ===================================================================== */
 import { normalizeAvatar } from "./avatar.js";
 import { normRepeat, resetIfDue } from "./repeat.js";
+import { normDrawing } from "./ink.js";
 import { defaultHome, normHome, photoFiles } from "./layout.js";
 import { $, uid, parseDay, toast } from "./utils.js";
 
@@ -119,6 +121,7 @@ export function emptyData() {
     events: [], calDetails: false, calHide: [],
     avatar: null, homeStart: true, miniMe: true, themeSprites: true,
     mindmap: { nodes: [], links: [] },
+    drawing: { strokes: [] },
     gcalSeen: [], gcalLast: null,
     home: defaultHome()
   };
@@ -159,6 +162,7 @@ export function normalize(d) {
   out.miniMe = d.miniMe !== false;                 // the little you walking in the planner's header
   out.themeSprites = d.themeSprites !== false;     // character themes' wandering characters (roamers.js)
   out.mindmap = normMind(d.mindmap);
+  out.drawing = normDrawing(d.drawing);
   // Google import (gcal.js): ids of every Google event ever imported (so "Import again" skips them),
   // and when the last import was.
   out.gcalSeen = (Array.isArray(d.gcalSeen) ? d.gcalSeen : []).filter((g) => typeof g === "string" && g).slice(-10000);

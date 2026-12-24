@@ -18,7 +18,9 @@
    RESTING YOUR HAND ("palm rejection")
      While the stylus is touching, and for a moment after it lifts, new
      touches are ignored. If your hand landed first, whatever it was
-     doing is cancelled and put back when the stylus comes down.
+     doing is cancelled and put back when the stylus comes down, and any mark
+     it made just before (a quick palm tap) is removed too. With "Finger draws"
+     on, a finger can only draw again 3 seconds after the stylus was last used.
 
    HOW IT'S DRAWN
      Two see-through canvases on top of each other: #mp-draw-ink has every
@@ -36,12 +38,17 @@ import { MAX_INK, INK_WIDTHS, decode, strokePath, strokeBox, strokeHit, makeStro
 import { fillBackdrop } from "./mindmap.js";
 
 const LS_DRAW = "myplanner.draw";      // this device's tool choices
-const PALM_MS = 500;                   // ignore new touches for this long after the stylus lifts
+const PALM_MS = 800;                   // ignore new touches for this long after the stylus lifts
+const PALM_DRAW_MS = 3000;             // ...and don't let a finger DRAW for this long after (or before) the stylus
 const ZOOM = { min: .2, max: 5 };
 const ERASER = 10;                     // eraser radius, in screen px
 const COLORS = ["", "#d62839", "#1d4ed8", "#2a9d4b", "#ff8a3d", "#8e5cd9", "#ff7ac8", "#ffc93c"];   // "" = ink
 
 const prefs = Object.assign({ tool: "pen", color: "", size: 0, finger: true, penSeen: false, bubbles: true }, readPrefs());
+
+// One time per device (2026-12-23): if a stylus is used here, switch "Finger draws" off again, because
+// resting hands were leaving marks with it on. You can still turn it back on.
+if (!prefs.palmFix) { prefs.palmFix = true; if (prefs.penSeen) { prefs.finger = false; } savePrefs(); }
 
 let stage = null, inkCv = null, liveCv = null, ink = null, liveCtx = null, backdrop = null;
 let shown = false;
@@ -51,7 +58,8 @@ let fitted = false;                    // has the page been zoomed to fit yet (o
 let cur = null;                        // the line (or erasing) going on now: { pointer, type, tool, pts, ... }
 let pan = null;                        // moving the page: { start view + finger positions }
 const fingers = new Map();             // fingers that are down: pointerId → { x, y }
-let penUpAt = -1e9;
+let penUpAt = -1e9;                    // when the stylus was last touching (or hovering just above) the page
+let fingerLines = [];                  // lines a finger drew in the last few seconds: { id, at }
 let frame = 0, dirtyInk = false;
 const undos = [], redos = [];          // each: { add: [stroke], del: [{ stroke, at }] }
 const cache = new Map();               // stroke id → { d, pts, path, box } so nothing is worked out twice
@@ -172,6 +180,17 @@ function clearAll() {
   toast("Page cleared. Tap Undo to bring it back.");
 }
 
+// The stylus just came down: lines a "finger" drew right before that were your hand settling on the page.
+// They're also taken out of Undo, so undoing never brings a palm mark back.
+function dropPalmMarks() {
+  const now = performance.now(), ids = new Set(fingerLines.filter((f) => now - f.at < PALM_DRAW_MS).map((f) => f.id));
+  fingerLines = [];
+  if (!ids.size) { return; }
+  state.data.drawing.strokes = strokes().filter((s) => !ids.has(s.id));
+  for (let i = undos.length - 1; i >= 0; i--) { if (undos[i].add.some((s) => ids.has(s.id))) { undos.splice(i, 1); } }
+  save(); drawTools(); refresh(true);
+}
+
 /* ------------------------------------------------------------ one line, from down to up */
 function begin(e, tool) {
   if (tool !== "eraser" && inkSize(strokes()) > MAX_INK * .97) { toast("This page is full. Erase something to make room.", "warn"); return; }
@@ -221,6 +240,7 @@ function finish() {
   const s = makeStroke(uid(), c.tool, prefs.color, c.width, c.pts, view.s);
   if (inkSize(strokes()) + s.d.length + 60 > MAX_INK) { toast("This page is full, so that line wasn't kept. Erase something to make room.", "warn"); refresh(false); return; }
   change({ add: [s], del: [] });
+  if (c.type === "touch") { fingerLines = fingerLines.slice(-20).concat({ id: s.id, at: performance.now() }); }
   // Add just this line to the finished ones (no need to redraw the rest).
   if (!dirtyInk) { aim(ink); paint(ink, s, shapeOf(s).path); }
   refresh(false);
@@ -268,9 +288,10 @@ function down(e) {
       endPan();
     }
     fingers.clear();
+    dropPalmMarks();
     if (!prefs.penSeen) {
       prefs.penSeen = true; prefs.finger = false; savePrefs(); drawTools();
-      toast("Stylus found! Fingers now move the page. Turn on “Finger draws” to change that.");
+      toast("Stylus found! Now only the stylus draws, and fingers move the page.");
     }
     if (prefs.tool === "move" && e.button === 0) { fingers.set(e.pointerId, onStage(e)); startPan(); capture(e); return; }
     begin(e, e.button === 5 ? "eraser" : prefs.tool);
@@ -282,6 +303,7 @@ function down(e) {
     fingers.set(e.pointerId, onStage(e));
     capture(e);
     if (fingers.size > 1) { if (cur) { cancelLine(); } startPan(); return; }                 // two fingers always move/zoom
+    if (prefs.finger && prefs.tool !== "move" && performance.now() - penUpAt < PALM_DRAW_MS) { fingers.clear(); return; }
     if (prefs.finger && prefs.tool !== "move") { begin(e, prefs.tool); } else { startPan(); }
     return;
   }
@@ -293,6 +315,7 @@ function down(e) {
 }
 
 function move(e) {
+  if (e.pointerType === "pen") { penUpAt = performance.now(); }   // some iPads also report the pencil hovering above the page
   if (cur && cur.pointer === e.pointerId) { follow(e); return; }
   if (!fingers.has(e.pointerId)) { return; }
   fingers.set(e.pointerId, onStage(e));

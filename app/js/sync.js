@@ -61,6 +61,7 @@
        files = attachment ids already uploaded from here
    ===================================================================== */
 import { mindBusy } from "./mindmap.js";
+import { drawBusy, forgetDraw } from "./draw.js";
 import { homeBusy } from "./homeedit.js";
 import { todoBusy } from "./todos.js";
 import { $, toast } from "./utils.js";
@@ -155,6 +156,7 @@ function freshMeta(userId) { return { user: userId, base: null, dirty: false, fi
 async function wipeLocal() {
   try { localStorage.removeItem(LS_DATA); localStorage.removeItem(LS_OTHER); } catch (e) { /* ignore */ }
   await clearFiles().catch(() => {});
+  forgetDraw();  // so Undo can't bring this drawing back for the next person
   load();        // state.data becomes a brand-new empty planner
   onRemote();    // redraw the (now empty) screens behind the login screen
 }
@@ -165,7 +167,8 @@ function headerLabel(text) { const el = $("mp-save"); if (el) { el.textContent =
 // "Empty" = nothing you'd mind losing (a brand-new device only has the starter buckets).
 function isEmpty(d) {
   return !d.name && !d.reminders.length && !d.categories.length && !d.board.cards.length &&
-    !d.todos.daily.length && !d.todos.weekly.length && !d.todos.boxes.length && !(d.events || []).length;
+    !d.todos.daily.length && !d.todos.weekly.length && !d.todos.boxes.length && !(d.events || []).length &&
+    !d.mindmap.nodes.length && !d.drawing.strokes.length;
 }
 
 // True while you're in the middle of something we shouldn't redraw underneath you:
@@ -174,6 +177,7 @@ function userIsEditing() {
   const ed = $("mp-modal");
   if (ed && !ed.hidden) { return true; }
   if (mindBusy()) { return true; }   // holding a Mind Map bubble, or typing a thought
+  if (drawBusy()) { return true; }   // in the middle of a line on the Draw tab
   if (todoBusy()) { return true; }   // editing a to-do (the focus may be on a button there, not a text box)
   if (homeBusy()) { return true; }   // arranging the Home page
   const a = document.activeElement;
@@ -490,6 +494,14 @@ export function afterSync(ms) {
 // One round: look at the cloud row, then download, upload, or (rarely) sort out a conflict.
 async function syncOnce() {
   if (hasPendingSave()) { flush(); }   // make sure the latest typing is in localStorage first
+
+  // This check runs every 20 seconds, so first ask for the version NUMBER only. The whole planner
+  // (which can be big once there are drawings in it) is downloaded only when it really changed.
+  if (meta.base !== null) {
+    const { data: head, error: headError } = await sb.from(TABLE).select("version").maybeSingle();
+    if (headError) { throw headError; }
+    if (head && head.version === meta.base) { if (meta.dirty) { await upload(); } return; }
+  }
 
   // Row Level Security means this only ever returns OUR row (or nothing).
   const { data: row, error } = await sb.from(TABLE).select("version, data").maybeSingle();

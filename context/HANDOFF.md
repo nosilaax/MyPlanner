@@ -3,9 +3,10 @@
 **Read this first when picking up the work.** It's the short "where are we right now" note.
 Rewrite it (don't append) at the end of every session. The lasting overview is `context\CONTEXT.md`; history is in `context\session-log.md`.
 
-Last updated: 2026-12-23 (corner resizing live, sw v23)
+Last updated: 2026-12-23 (Mind Map Draw tab built, sw v24, waiting for Ali's OK)
 
 ## Where things stand
+- **2026-12-23, NOT live yet (PR open):** Mind Map › Draw sub tab for Apple Pencil / stylus (`js/draw.js`, `js/ink.js`, `state.data.drawing`). Tested with simulated stylus input in Chromium only, so it needs a try on Ali's real iPad. After it's live, refresh every device: an old copy still open drops the drawing when it saves.
 - **2026-12-23, live (PR 3, Ali OK'd):** Home modules are resized by dragging a bottom corner (width + height, `h`); the size buttons and the photo Height choice are gone. Refresh every device (an old copy drops `h`).
 - **2026-12-23, live (PR 2, Ali OK'd):** customizable Home: pencil on the Welcome box, drag modules between rows, widths 1/4 to full, empty space, photo modules with borders. See "Customizable Home" in `app-structure.md`. Refresh the app on every device: an old copy still open drops the new `home` field when it saves.
 - **2026-12-23, live (PR 1, Ali OK'd):** recurring to-dos (`js/repeat.js`, picker in the to-do edit form, 12 AM reset). Rules in `app-structure.md`. Refresh the app on every device (an old copy still open drops the new `repeat` field when it saves).
@@ -35,7 +36,7 @@ Last updated: 2026-12-23 (corner resizing live, sw v23)
 
 ## Reminders for whoever picks this up
 - Claude never writes the Supabase key into any file, doc or memory (Ali pastes it into config.js). The secret/service_role key never goes anywhere near the app. Never overwrite `app\js\config.js` on Ali's PC.
-- Changed app files? Bump `CACHE_VERSION` in `app\sw.js` (now v23); new JS file goes in `APP_FILES`. New saved fields go in `normalize()` in store.js.
+- Changed app files? Bump `CACHE_VERSION` in `app\sw.js` (now v24); new JS file goes in `APP_FILES`. New saved fields go in `normalize()` in store.js.
 - The repo is public: no secret keys, backups or personal data in commits. (The publishable key in config.js is fine and intended.)
 - Ask Ali before pushing to `main` (it updates the live app). Flow used this session: commit to branch `claude/pixel-world`, show Ali, push to main on their OK, then `git pull` on Ali's PC.
 - Characters in themes must be original designs.

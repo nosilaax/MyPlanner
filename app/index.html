@@ -490,7 +490,12 @@
     <section class="mp-card mp-mind-card">
       <div class="mp-section-head">
         <h2 class="mp-h2"><svg class="mp-icon"><use href="#px-mind"/></svg> Mind Map</h2>
-        <div class="mp-head-actions">
+        <!-- Two sub tabs: thought bubbles, or a page to draw on (js/draw.js). -->
+        <div class="mp-tabs mp-mind-tabs" role="group" aria-label="Bubbles or drawing">
+          <button type="button" class="mp-tab is-active" data-mindtab="bubbles" aria-pressed="true">Bubbles</button>
+          <button type="button" class="mp-tab" data-mindtab="draw" aria-pressed="false">Draw</button>
+        </div>
+        <div class="mp-head-actions" id="mp-mind-actions">
           <button type="button" class="mp-btn mp-btn-ghost" id="mp-mind-center" title="Move the map back to the middle">⌖ Center</button>
           <button type="button" class="mp-btn mp-btn-primary" id="mp-mind-add">+ Main thought</button>
         </div>
@@ -504,6 +509,16 @@
         <p id="mp-mind-empty" class="mp-mind-empty">What's on your mind? Tap <b>+ Main thought</b> to add your first bubble.</p>
         <div id="mp-mind-bar" class="mp-mind-bar" hidden></div>
         <p class="mp-mind-hint mp-muted mp-small">Drag bubbles around · tap one for more · drag the background to move the map</p>
+      </div>
+      <!-- The Draw sub tab. The toolbar's buttons are made in draw.js. "back" = a faint copy of your bubbles. -->
+      <div id="mp-draw" hidden>
+        <div id="mp-draw-tools" class="mp-draw-tools"></div>
+        <div id="mp-draw-stage" class="mp-draw-stage" role="img" aria-label="Drawing page">
+          <div id="mp-draw-back" class="mp-mind-world mp-draw-back" aria-hidden="true"></div>
+          <canvas id="mp-draw-ink"></canvas>
+          <canvas id="mp-draw-live"></canvas>
+          <p id="mp-draw-empty" class="mp-draw-empty mp-muted mp-small">Draw with an Apple Pencil, a stylus, your finger or a mouse · two fingers move and zoom</p>
+        </div>
       </div>
     </section>
   </main>

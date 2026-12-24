@@ -1694,6 +1694,38 @@ body.mp-noscroll { overflow: hidden; }               /* stops the page scrolling
 }
 @media (prefers-reduced-motion: reduce) { .mp-thought.is-connecting { animation: none; } }
 
+/* The Draw sub tab (js/draw.js): a toolbar, then the page = the faint bubbles with two canvases on top. */
+.mp-mind-tabs { margin-right: auto; }
+.mp-draw-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.mp-draw-group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; background: var(--surface-2); border: 2px solid var(--border); border-radius: 14px; }
+.mp-draw-btn { display: grid; place-items: center; min-width: 38px; height: 38px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--text);
+  font: 700 18px/1 var(--font-body); cursor: pointer; touch-action: manipulation; }
+.mp-draw-btn.is-text { padding: 0 10px; font-size: 12px; }
+.mp-draw-btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.mp-draw-btn:disabled { opacity: .35; cursor: default; }
+.mp-draw-btn:focus-visible { outline: 3px dashed var(--accent-3); outline-offset: 2px; }
+.mp-draw-color { min-width: 30px; width: 30px; height: 30px; margin: 4px 2px; border-radius: 50%; border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--border); }
+.mp-draw-color[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--accent); }
+.mp-draw-dot { display: block; border-radius: 50%; background: currentColor; }
+/* touch-action: none = the browser leaves every touch to us (no scrolling or page zoom while drawing). */
+.mp-draw-stage { position: relative; height: max(420px, calc(100vh - 300px)); height: max(420px, calc(100dvh - 300px)); overflow: hidden; border: 2px solid var(--border);
+  border-radius: calc(var(--radius) - 6px); background: var(--surface); cursor: crosshair;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.mp-draw-stage[data-tool="move"] { cursor: grab; }
+.mp-draw-stage.is-panning { cursor: grabbing; }
+.mp-draw-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.mp-draw-back { opacity: .3; pointer-events: none; }
+.mp-draw-back .mp-mind-head { pointer-events: none; }
+.mp-draw-empty { position: absolute; left: 10px; right: 10px; top: 10px; margin: 0; text-align: center; pointer-events: none; }
+/* Narrower (iPad upright): the toolbar takes two rows, so the page gives up a little height. */
+@media (max-width: 1100px) { .mp-draw-stage { height: max(420px, calc(100dvh - 350px)); } }
+/* Phones: the toolbar is one row that you swipe sideways, so the page keeps its room. */
+@media (max-width: 700px) {
+  .mp-draw-tools { flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding-bottom: 4px; }
+  .mp-draw-group { flex: none; flex-wrap: nowrap; }
+  .mp-draw-stage { height: max(320px, calc(100dvh - 285px)); }
+}
+
 /* ---------------------------------------------------------------- Google Calendar import (js/gcal.js) */
 .mp-gcal-row { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .mp-gcal-logo { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: #fff; border: 2px solid var(--pixel);

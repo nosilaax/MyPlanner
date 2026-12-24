@@ -29,10 +29,15 @@
      from bubbles it overlaps. If its string is stretched past its length
      it's yanked back, and the parent gets a little yank too (not the head).
      All numbers are in the PHYS object below if you want to tweak the feel.
+
+   TWO SUB TABS: "Bubbles" is this file. "Draw" (stylus / finger drawing) is
+   draw.js; showTab() below switches between them and remembers your choice
+   on this device.
    ===================================================================== */
 import { $, el, uid, toast, inkFor } from "./utils.js";
 import { state, save } from "./store.js";
 import { avatarSVG, defaultAvatar } from "./avatar.js";
+import { renderDraw, hideDraw, wireDraw } from "./draw.js";
 
 export const MIND_COLORS = ["#d62839", "#1d4ed8", "#ffc93c", "#2a9d4b", "#ff7ac8", "#8e5cd9", "#ff8a3d", "#2fb4c4", "#f4f1e8", "#2b2b33"];
 const MAX_NODES = 200;
@@ -107,12 +112,13 @@ function toWorld(e) {
 // Builds (or rebuilds) the screen from state.data.mindmap. Called when the tab is shown and
 // after a change arrives from another device. Live positions are kept, so nothing jumps.
 export function renderMind() {
+  showTab();
   stage = $("mp-mind-stage");
   if (!stage) { return; }
   world = $("mp-mind-world");
   lines = $("mp-mind-lines");
   bar = $("mp-mind-bar");
-  shown = !$("mp-view-mind").hidden;
+  shown = !$("mp-view-mind").hidden && tab === "bubbles";
   drawHead();
 
   // Bubbles: reuse the ones that are still there, add new ones, remove deleted ones.
@@ -171,9 +177,68 @@ function fitZoom() {
 // Your character's head (the top of the pixel character, cut off at the chin).
 function drawHead() {
   headEl = $("mp-mind-head");
+  headEl.replaceChildren(headSVG());
+}
+function headSVG() {
   const svg = avatarSVG(state.data.avatar || defaultAvatar());
   svg.setAttribute("viewBox", "-1 -1 26 21.8");   // the big chibi head is y 0-21 of the character (the shirt starts at 21)
-  headEl.replaceChildren(svg);
+  return svg;
+}
+
+// A still copy of the map for behind the Draw tab: the head, every bubble at its saved spot, and
+// the strings and lines. Returns the box it takes up, { x0, y0, x1, y1 }, measured from the head.
+export function fillBackdrop(into) {
+  const NS = "http://www.w3.org/2000/svg", at = {}, box = { x0: -90, y0: -80, x1: 90, y1: 80 };
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("class", "mp-mind-lines");
+  const headBox = el("div", "mp-mind-head");
+  headBox.style.transform = "translate(-50%, -50%)";
+  headBox.append(headSVG());
+  into.replaceChildren(svg, headBox);
+  const line = (d, cls, ink, width) => {
+    const p = document.createElementNS(NS, "path");
+    p.setAttribute("d", d);
+    if (cls) { p.setAttribute("class", cls); } else { p.setAttribute("stroke", ink); p.setAttribute("stroke-width", width); p.setAttribute("fill", "none"); }
+    svg.append(p);
+  };
+  // Main thoughts first, because side thoughts are placed from their main thought.
+  mind().nodes.slice().sort((a, b) => (a.kind === "side") - (b.kind === "side")).forEach((n) => {
+    const P = at[n.parent] || { x: 0, y: 0, h: 80 }, c = colorOf(n);
+    const b = el("div", "mp-thought is-" + n.kind, n.text);
+    b.style.setProperty("--b", c); b.style.setProperty("--b-ink", inkFor(c));
+    into.append(b);
+    const N = at[n.id] = { x: P.x + n.ax, y: P.y + n.ay, w: b.offsetWidth, h: b.offsetHeight };
+    b.style.transform = "translate(" + (N.x - N.w / 2) + "px," + (N.y - N.h / 2) + "px)";
+    const sy = P.y + P.h / 2, ey = N.y + N.h / 2 + 6;
+    line("M" + P.x + " " + sy + " Q" + (P.x + N.x) / 2 + " " + ((sy + ey) / 2 + 10) + " " + N.x + " " + ey, "", n.kind === "main" ? "var(--text)" : "var(--muted)", n.kind === "main" ? 2.5 : 1.8);
+    box.x0 = Math.min(box.x0, N.x - N.w / 2); box.x1 = Math.max(box.x1, N.x + N.w / 2);
+    box.y0 = Math.min(box.y0, N.y - N.h / 2); box.y1 = Math.max(box.y1, N.y + N.h / 2 + 10);
+  });
+  mind().links.forEach((k) => { const A = at[k.a], B = at[k.b]; if (A && B) { line("M" + A.x + " " + A.y + " L" + B.x + " " + B.y, "mp-mind-link"); } });
+  return box;
+}
+
+/* ------------------------------------------------------------ the Bubbles / Draw sub tabs */
+const LS_TAB = "myplanner.mindTab";
+let tab = "bubbles";
+try { if (localStorage.getItem(LS_TAB) === "draw") { tab = "draw"; } } catch (e) { /* fine */ }
+
+function showTab() {
+  const drawing = tab === "draw", open = !$("mp-view-mind").hidden;
+  $("mp-mind-stage").hidden = drawing;
+  $("mp-mind-actions").hidden = drawing;
+  $("mp-draw").hidden = !drawing;
+  document.querySelectorAll("[data-mindtab]").forEach((b) => {
+    const on = b.getAttribute("data-mindtab") === tab;
+    b.classList.toggle("is-active", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  if (drawing && open) { renderDraw(); } else { hideDraw(); }
+}
+function pickTab(next) {
+  tab = next;
+  try { localStorage.setItem(LS_TAB, tab); } catch (e) { /* fine */ }
+  renderMind();
 }
 
 // Moves everything to where the physics says it is (one frame).
@@ -474,6 +539,8 @@ function savePop() {
 
 /* ------------------------------------------------------------ wiring (once, at start-up) */
 export function wireMind() {
+  wireDraw();
+  document.querySelectorAll("[data-mindtab]").forEach((b) => b.addEventListener("click", () => pickTab(b.getAttribute("data-mindtab"))));
   stage = $("mp-mind-stage");
   $("mp-mind-add").addEventListener("click", () => openPop("main"));
   $("mp-mind-center").addEventListener("click", () => { view.px = 0; view.py = 0; place(performance.now()); });
@@ -493,7 +560,7 @@ export function wireMind() {
 }
 
 // Called when you leave the Mind Map screen.
-export function hideMind() { shown = false; stop(); closePop(); }
+export function hideMind() { shown = false; stop(); closePop(); hideDraw(); }
 
 // True while you're holding a bubble or typing a thought (sync waits before redrawing).
 export function mindBusy() { return !!drag || (pop.mode !== null); }

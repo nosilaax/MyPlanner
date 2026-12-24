@@ -3,10 +3,10 @@
 **Read this first when picking up the work.** It's the short "where are we right now" note.
 Rewrite it (don't append) at the end of every session. The lasting overview is `context\CONTEXT.md`; history is in `context\session-log.md`.
 
-Last updated: 2026-12-23 (Mind Map Draw tab built, sw v24, waiting for Ali's OK)
+Last updated: 2026-12-23 (Mind Map Draw tab live, sw v24)
 
 ## Where things stand
-- **2026-12-23, NOT live yet (PR open):** Mind Map › Draw sub tab for Apple Pencil / stylus (`js/draw.js`, `js/ink.js`, `state.data.drawing`). Tested with simulated stylus input in Chromium only, so it needs a try on Ali's real iPad. After it's live, refresh every device: an old copy still open drops the drawing when it saves.
+- **2026-12-23, live (PR 4, Ali OK'd):** Mind Map › Draw sub tab for Apple Pencil / stylus (`js/draw.js`, `js/ink.js`, `state.data.drawing`). Tested with simulated stylus input in Chromium only, so it needs a try on Ali's real iPad. Refresh every device: an old copy still open drops the drawing when it saves.
 - **2026-12-23, live (PR 3, Ali OK'd):** Home modules are resized by dragging a bottom corner (width + height, `h`); the size buttons and the photo Height choice are gone. Refresh every device (an old copy drops `h`).
 - **2026-12-23, live (PR 2, Ali OK'd):** customizable Home: pencil on the Welcome box, drag modules between rows, widths 1/4 to full, empty space, photo modules with borders. See "Customizable Home" in `app-structure.md`. Refresh the app on every device: an old copy still open drops the new `home` field when it saves.
 - **2026-12-23, live (PR 1, Ali OK'd):** recurring to-dos (`js/repeat.js`, picker in the to-do edit form, 12 AM reset). Rules in `app-structure.md`. Refresh the app on every device (an old copy still open drops the new `repeat` field when it saves).
